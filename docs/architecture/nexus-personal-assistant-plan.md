@@ -601,3 +601,5 @@ Pinned HTTPS target-header prerequisite — November 28, 2026: reviewed targets 
 Controlled page-inspection prerequisite: the internal bounded UTF-8 page reader is implemented; it is not connected to target requests or REA. See `../nexus-rea-page-reader.md`. Existing public-target behavior remains HEAD-only until pinned GET and safe evidence presentation are integrated.
 
 Controlled bounded page-source inspection is now connected as a separate explicit action with fresh DNS, the shared pinned TLS transport and inert source presentation. It enables no browser/REA execution. See `../nexus-rea-target-page.md`.
+
+Bounded page-source observations now support an explicit browser JSON export with exact-target context and unsigned/untrusted-source limitations. This does not enable REA browser execution or create a server-side receipt.

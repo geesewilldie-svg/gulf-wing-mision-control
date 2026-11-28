@@ -166,12 +166,38 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
   expect(
     await region.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
+  const downloadButton = page.getByRole("button", {
+    name: "Download page observation",
+    exact: true,
+  });
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    downloadButton.click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(
+    "nexus-page-source-observation.json",
+  );
+  const saved = JSON.parse(await fs.readFile((await download.path())!, "utf8"));
+  expect(saved.source).toBe(source);
+  expect(saved.target.url).toBe(target.url);
+  expect(saved.executionReady).toBe(false);
+  expect(saved.limitations).toContain("not a signed receipt");
+  expect(gets).toBe(1);
+  expect((await downloadButton.boundingBox())!.height).toBeGreaterThanOrEqual(
+    44,
+  );
   await fs.mkdir("artifacts/rea-target-page", { recursive: true });
+  await downloadButton
+    .locator("..")
+    .screenshot({
+      path: `artifacts/rea-target-page/${info.project.name}-export.png`,
+    });
   await region.screenshot({
     path: `artifacts/rea-target-page/${info.project.name}.png`,
   });
   await input.fill("https://example.com/other");
   await expect(region).toHaveCount(0);
+  await expect(downloadButton).toHaveCount(0);
 });
 
 test("cancellation after attempted GET returns no partial result or retry", async () => {

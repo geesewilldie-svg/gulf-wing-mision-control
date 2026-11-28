@@ -1,4 +1,5 @@
 "use client";
+import { reaPageExport } from "@/lib/rea-page-export";
 import type { ReaTargetPage } from "@/lib/rea-target-page";
 import type { ReaTargetHttps } from "@/lib/rea-target-https";
 import type { ReaTargetDns } from "@/lib/rea-target-dns";
@@ -192,6 +193,30 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  function downloadPage() {
+    if (!enabled || busy || page?.state !== "page-observed") return;
+    let objectUrl: string | undefined;
+    try {
+      objectUrl = URL.createObjectURL(
+        new Blob([JSON.stringify(reaPageExport(page), null, 2)], {
+          type: "application/json",
+        }),
+      );
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "nexus-page-source-observation.json";
+      link.click();
+    } catch {
+      setMessage(
+        "The browser could not prepare the page export. The displayed source remains available.",
+      );
+    } finally {
+      if (objectUrl) {
+        const created = objectUrl;
+        setTimeout(() => URL.revokeObjectURL(created), 1000);
+      }
     }
   }
   async function inspectPage() {
@@ -438,6 +463,20 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
                 </label>
               )}
             </section>
+          )}
+          {page?.state === "page-observed" && (
+            <>
+              <p>
+                Save this observation as JSON, including its untrusted source
+                and exact target. The downloaded file persists on your device;
+                review it before sharing.
+              </p>
+              <div className="nexus-actions">
+                <button disabled={!enabled || busy} onClick={downloadPage}>
+                  Download page observation
+                </button>
+              </div>
+            </>
           )}
           {https && (
             <section aria-label="REA target HTTPS observation">
