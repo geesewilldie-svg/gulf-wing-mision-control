@@ -22,6 +22,11 @@ export type ReaProtocolObservation = {
 };
 
 export type ReaBrowserObservation = {
+  startedAt?: string;
+  finishedAt?: string;
+  reaVersion?: string;
+  nodeVersion?: string;
+  evidenceSha256?: string;
   runId: string;
   receiptState: string;
   evidenceId: string;

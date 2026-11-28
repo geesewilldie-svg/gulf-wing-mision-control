@@ -582,3 +582,6 @@ Conversational REA prerequisite/protocol actions — November 28, 2026: explicit
 
 
 Conversational owned-browser diagnostic — November 28, 2026: “Run REA owned browser test” now invokes the existing fixed temporary loopback/browser fixture adapter with only the request signal. Runtime/integrity/admission/evidence/cleanup gates and saved-versus-pending receipt semantics remain intact. A projected session result renders without repeat execution; raw page/target fields and general-site authority are excluded. See [owned diagnostic command](../nexus-conversation-rea-checks.md).
+
+
+Owned-browser session-result export — November 28, 2026: completed REA self-tests now offer a separate explicit metadata JSON download in Connections and conversation, including pending-receipt sessions. Known timing/version/evidence fields are projected; missing legacy values remain unknown and page/target/notice payloads are excluded. Export does not rerun tools, repair history or create a grant. See [session retention](../nexus-conversation-rea-checks.md).

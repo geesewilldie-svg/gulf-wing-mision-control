@@ -23,3 +23,6 @@ Saved outcomes are now also available through **Show saved REA tests** in Auto/L
 
 
 The fixed self-test is now reachable through the explicit Auto/Local command **Run REA owned browser test**. It passes only the request signal to the existing adapter, accepts no caller target and reuses the returned metadata in the assistant without another automatic test. Pending receipts never cause an automatic rerun. See [conversational REA checks](nexus-conversation-rea-checks.md).
+
+
+The current completed session can now be downloaded through **Download this REA diagnostic**, even if private history receipt saving is pending. This projected browser copy includes available timing/evidence metadata and excludes page/target content. It neither repairs receipt storage nor reruns inspection. See [session-result retention](nexus-conversation-rea-checks.md).

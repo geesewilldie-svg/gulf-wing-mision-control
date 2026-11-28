@@ -45,6 +45,11 @@ export async function conversationReaCheck(
     signal.throwIfAborted();
     const reaBrowserTest = {
       runId: result.runId,
+      startedAt: result.startedAt,
+      finishedAt: result.finishedAt,
+      reaVersion: result.reaVersion,
+      nodeVersion: result.nodeVersion,
+      evidenceSha256: result.evidenceSha256,
       receiptState: result.receiptState,
       evidenceId: result.evidenceId,
       completeness: result.completeness,

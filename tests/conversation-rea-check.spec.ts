@@ -1,3 +1,4 @@
+import { reaSessionExport } from "../lib/rea-session-export";
 import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
@@ -65,6 +66,28 @@ const browserObservation = {
   notice:
     "Fixed owned fixture verified; cleanup accepted. General site inspection remains unconnected.",
 };
+test("session exports project metadata, retain pending state and mark missing legacy provenance unknown", () => {
+  const value = {
+    ...browserObservation,
+    receiptState: "pending",
+    rawPage: "PRIVATE_PAGE",
+    targetUrl: "PRIVATE_TARGET",
+    notice: "PRIVATE_NOTICE",
+  };
+  const output = reaSessionExport(value);
+  expect(output.result).toMatchObject({
+    runId: value.runId,
+    receiptState: "pending",
+    startedAt: null,
+    finishedAt: null,
+    evidenceSha256: null,
+  });
+  expect(JSON.stringify(output)).not.toMatch(
+    /PRIVATE_PAGE|PRIVATE_TARGET|PRIVATE_NOTICE/,
+  );
+  expect(output.notice).toContain("Not a current readiness check");
+  expect(value.rawPage).toBe("PRIVATE_PAGE");
+});
 test("explicit owned-browser conversation passes only the signal, projects result and never retries pending receipts", async () => {
   const signal = new AbortController().signal;
   let calls = 0,
@@ -98,7 +121,7 @@ test("explicit owned-browser conversation passes only the signal, projects resul
     },
   };
   const first = await conversationReaCheck("browser", signal, probes);
-  expect("reaBrowserTest" in first && first.reaBrowserTest).toEqual(
+  expect("reaBrowserTest" in first && first.reaBrowserTest).toMatchObject(
     browserObservation,
   );
   expect(first.answer).toContain("saved locally");
@@ -315,7 +338,12 @@ test("assistant reuses returned prerequisite/protocol views without another tool
         resetHistory: true,
         clearRecordReferences: true,
         ...(browser
-          ? { reaBrowserTest: browserObservation }
+          ? {
+              reaBrowserTest: {
+                ...browserObservation,
+                receiptState: "pending",
+              },
+            }
           : checking
             ? { reaProtocol: protocol }
             : { reaPrerequisites: preflight }),
@@ -361,11 +389,23 @@ test("assistant reuses returned prerequisite/protocol views without another tool
     exact: true,
   });
   await expect(browserResult).toContainText("Fixed owned fixture verified");
-  await expect(browserResult).toContainText("Receipt: saved");
+  await expect(browserResult).toContainText("Receipt: pending");
   expect(extra).toBe(0);
   expect(
     await browserResult.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
   ).toBe(true);
+  const downloadEvent = page.waitForEvent("download");
+  await browserResult
+    .getByRole("button", { name: "Download this REA diagnostic", exact: true })
+    .click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toBe("nexus-rea-session-result.json");
+  const exported = JSON.parse(
+    await fs.readFile((await download.path())!, "utf8"),
+  );
+  expect(exported.result.runId).toBe(browserObservation.runId);
+  expect(exported.result.receiptState).toBe("pending");
+  expect(extra).toBe(0);
   await browserResult.screenshot({
     path: `artifacts/conversation-rea-check/${info.project.name}-browser.png`,
   });

@@ -1,4 +1,5 @@
 "use client";
+import { reaSessionExport } from "@/lib/rea-session-export";
 import { useEffect, useRef, useState } from "react";
 import ReaSelfTestHistory from "./rea-self-test-history";
 import type {
@@ -26,6 +27,30 @@ export default function ReaReadiness({
   );
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  function downloadSession() {
+    if (!browserTest || busy) return;
+    let url: string | undefined;
+    try {
+      url = URL.createObjectURL(
+        new Blob([JSON.stringify(reaSessionExport(browserTest), null, 2)], {
+          type: "application/json",
+        }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "nexus-rea-session-result.json";
+      link.click();
+    } catch {
+      setError(
+        "The browser could not prepare the session result download. The displayed result remains available.",
+      );
+    } finally {
+      if (url) {
+        const created = url;
+        setTimeout(() => URL.revokeObjectURL(created), 1000);
+      }
+    }
+  }
   async function inspect(testProtocol = false, testBrowser = false) {
     pending.current?.abort();
     const controller = new AbortController();
@@ -100,6 +125,17 @@ export default function ReaReadiness({
             Evidence: {browserTest.evidenceId} · Capture status:{" "}
             {browserTest.completeness}
           </p>
+          <p>
+            Download this session's metadata even if its history receipt is
+            pending. This keeps a browser-managed copy; it does not repair the
+            receipt or rerun the test. No page capture or target endpoint is
+            included.
+          </p>
+          <div className="nexus-actions">
+            <button disabled={busy} onClick={downloadSession}>
+              Download this REA diagnostic
+            </button>
+          </div>
         </section>
       )}
       {busy && (
