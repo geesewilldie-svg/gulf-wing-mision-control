@@ -30,3 +30,6 @@ The private installed tool is read at runtime. Narrow `turbopackIgnore` annotati
 
 
 The same initialize/catalog-only adapter is now available through the explicit Auto/Local command **Test REA protocol**. The conversation wrapper passes only the request signal, never a target or the optional owned-inspection argument. Returned catalog metadata appears directly in the assistant without a second invocation. See [conversational checks](nexus-conversation-rea-checks.md).
+
+
+Repeatable real-process acceptance now uses `npm run test:rea:integration`, which requires explicit verified compatible fixtures and fails instead of silently skipping missing integration coverage. The November 28 Linux run passed actual pinned protocol and owned-browser scenarios. See [integration gate](nexus-rea-integration-testing.md); native Windows acceptance remains separate.

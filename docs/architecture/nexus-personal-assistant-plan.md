@@ -585,3 +585,6 @@ Conversational owned-browser diagnostic — November 28, 2026: “Run REA owned 
 
 
 Owned-browser session-result export — November 28, 2026: completed REA self-tests now offer a separate explicit metadata JSON download in Connections and conversation, including pending-receipt sessions. Known timing/version/evidence fields are projected; missing legacy values remain unknown and page/target/notice payloads are excluded. Export does not rerun tools, repair history or create a grant. See [session retention](../nexus-conversation-rea-checks.md).
+
+
+Pinned REA acceptance continuity — November 28, 2026: a checksum-verified isolated Node v24.22.1 and locked/scripts-disabled REA 6.10.1 stage now execute the previously skipped real catalog and owned-loopback browser tests. A repeatable developer integration gate checks fixture/runtime/source identity and requires four clean real checks with no skips/flaky results. This establishes the owned Linux fixture, without changing system Node, app configuration or native Windows readiness. See [real REA integration gate](../nexus-rea-integration-testing.md).

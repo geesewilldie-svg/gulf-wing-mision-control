@@ -1,0 +1,19 @@
+# Repeatable real REA integration gate
+
+`npm run test:rea:integration` runs the two real pinned-REA scenarios under the existing desktop and phone Playwright projects: four checks total. It requires an explicitly prepared isolated Node/package fixture. Missing paths, an incompatible test runtime, mismatched package identity/engine metadata or changed pinned protocol sources fail before REA execution. A missing fixture is an error for this gate, not a passing run with skipped coverage.
+
+The runner requires absolute `NEXUS_REA_TEST_NODE` and `NEXUS_REA_TEST_PACKAGE` paths. The package must be the existing locked, scripts-disabled `rea-agents` staging output, and the Node executable must satisfy `scripts/rea-target.mjs`. Prepare and verify these developer-controlled fixtures separately; the runner never downloads, installs, upgrades system Node, runs REA setup or registers agents. These environment variables are test configuration, not application API inputs or a general executable/target permission.
+
+The runner verifies the configured binary's reported version and package/protocol source identity; it does not independently authenticate the Node binary. Verify its official archive checksum before executing a new fixture. It then uses the project's installed Playwright CLI and fixed test selection, saving a unique private JSON report under `artifacts/rea-integration/`. Passing requires exactly four expected results with zero failed, skipped or flaky results. Test failures, timeouts, malformed reports and changed project/test counts fail the gate. If the two-project configuration changes, review the expected count explicitly.
+
+The protocol scenario exercises the actual pinned REA process with initialize/catalog and clean shutdown only. The browser scenario opens a fresh temporary headless Chromium profile and random loopback page/endpoint, performs one restricted inspection, matches fixture evidence, closes the process/browser and verifies the endpoint is no longer listening. No personal browser profile/account, external website, model inference or application-wide default change is used. The existing Linux browser fixture explicitly uses its test no-sandbox option; it does not establish native Windows isolation/readiness.
+
+## Verified isolated run, November 28, 2026
+
+The official Linux x64 Node v24.22.1 archive matched published SHA-256 `6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6`. The existing Nexus staging command, run under that isolated binary, accepted pinned REA 6.10.1 with all 175 locked packages and lifecycle scripts disabled. Its archive integrity and checked protocol source hashes retain their existing pinned contracts. The host's system Node remained v24.19.0.
+
+All four real process/browser checks passed, then the strict integration runner repeated all four with no skips/flaky outcomes. The missing-fixture gate was separately verified to reject without installation or test startup. These results establish the pinned package against this owned Linux test fixture, not the owner's Windows Node version/package/browser state, arbitrary-site inspection or general computer control. Future runs still need current fixture verification.
+
+The larger REA regression suite can use the same fixture variables with the normal project test command. It includes prerequisite/unsupported-host guards, conversation dispatch, evidence mismatch, cancellation/cleanup, saved receipt preservation, export and shared interface spacing. The production application continues to use its own host runtime and setup checks; this gate supplies no compatibility bypass.
+
+The full related suite then passed all 64 desktop/phone checks with zero skips using the compatible fixture. The isolated integration gate's four real checks are a subset of this coverage, not four additional unique tests.

@@ -17,7 +17,8 @@
     "connections:check": "node scripts/check-nexus-connections.mjs",
     "test:connections": "node --test scripts/check-nexus-connections.test.mjs",
     "launch:windows": "node scripts/start-nexus.mjs",
-    "test:launcher": "node scripts/nexus-launcher.test.mjs"
+    "test:launcher": "node scripts/nexus-launcher.test.mjs",
+    "test:rea:integration": "node scripts/test-rea-integration.mjs"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
