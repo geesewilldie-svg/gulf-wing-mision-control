@@ -579,3 +579,6 @@ Explicit conversational local diagnostic — November 28, 2026: an exact “Run 
 
 
 Conversational REA prerequisite/protocol actions — November 28, 2026: explicit “Check REA prerequisites” and “Test REA protocol” now reuse the existing metadata observation and pinned initialize/catalog-only process adapter respectively. No target/options or owned-inspection argument is accepted. Controller/origin/local-mode, runtime/integrity/admission and cleanup gates remain unchanged; returned observations render without automatic repeat invocation. General site inspection remains unconnected. See [REA conversation checks](../nexus-conversation-rea-checks.md).
+
+
+Conversational owned-browser diagnostic — November 28, 2026: “Run REA owned browser test” now invokes the existing fixed temporary loopback/browser fixture adapter with only the request signal. Runtime/integrity/admission/evidence/cleanup gates and saved-versus-pending receipt semantics remain intact. A projected session result renders without repeat execution; raw page/target fields and general-site authority are excluded. See [owned diagnostic command](../nexus-conversation-rea-checks.md).

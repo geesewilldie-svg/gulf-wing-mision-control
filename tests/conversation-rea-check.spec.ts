@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -56,11 +57,82 @@ const protocol = {
   notice:
     "Initialize/catalog and clean shutdown only. Site inspection remains unconnected.",
 };
+const browserObservation = {
+  runId: randomUUID(),
+  receiptState: "saved",
+  evidenceId: "ev_" + "a".repeat(64),
+  completeness: "policy_filtered",
+  notice:
+    "Fixed owned fixture verified; cleanup accepted. General site inspection remains unconnected.",
+};
+test("explicit owned-browser conversation passes only the signal, projects result and never retries pending receipts", async () => {
+  const signal = new AbortController().signal;
+  let calls = 0,
+    pending = false;
+  const probes = {
+    preflight: async () => {
+      throw Error("Unexpected metadata dispatch");
+    },
+    protocol: async () => {
+      throw Error("Unexpected protocol dispatch");
+    },
+    browser: async (...args: any[]) => {
+      calls++;
+      expect(args).toEqual([signal]);
+      return {
+        ...browserObservation,
+        receiptState: pending ? "pending" : "saved",
+        version: 1,
+        kind: "owned-browser-fixture-self-test",
+        state: "verified",
+        startedAt: "2026-11-28T12:00:00.000Z",
+        finishedAt: "2026-11-28T12:00:01.000Z",
+        reaVersion: "6.10.1" as const,
+        nodeVersion: "v24.22.1",
+        evidenceSha256: "b".repeat(64),
+        toolsCalled: 1,
+        generalSiteInspectionReady: false,
+        rawPage: "PRIVATE_PAGE",
+        targetUrl: "PRIVATE_TARGET",
+      };
+    },
+  };
+  const first = await conversationReaCheck("browser", signal, probes);
+  expect("reaBrowserTest" in first && first.reaBrowserTest).toEqual(
+    browserObservation,
+  );
+  expect(first.answer).toContain("saved locally");
+  expect(first).toMatchObject({
+    resetHistory: true,
+    clearRecordReferences: true,
+    routing: { selected: [] },
+  });
+  expect(JSON.stringify(first)).not.toMatch(/PRIVATE_PAGE|PRIVATE_TARGET/);
+  expect(calls).toBe(1);
+  pending = true;
+  const second = await conversationReaCheck("browser", signal, probes);
+  expect(second.answer).toContain("do not rerun solely");
+  expect(calls).toBe(2);
+  const abort = new AbortController();
+  abort.abort();
+  await expect(
+    conversationReaCheck("browser", abort.signal, probes),
+  ).rejects.toThrow();
+  expect(calls).toBe(2);
+});
 test("REA prerequisite and protocol grammar cannot accept targets, CLI options or combined instructions", () => {
   expect(reaCheckIntent("Nexus, please check REA prerequisites.")).toBe(
     "preflight",
   );
   expect(reaCheckIntent("Test REA protocol")).toBe("protocol");
+  expect(reaCheckIntent("Run REA owned browser test")).toBe("browser");
+  expect(
+    reaCheckIntent("Run REA owned browser test https://example.test"),
+  ).toBe("help");
+  expect(reaCheckIntent("Run REA owned browser test with my tabs")).toBe(
+    "help",
+  );
+  expect(reaCheckIntent("Don't run REA owned browser test")).toBeNull();
   for (const text of [
     "Test REA protocol https://example.test",
     "Test REA protocol and open browser",
@@ -75,6 +147,9 @@ test("REA conversation separates metadata from one explicit protocol invocation 
     executions = 0;
   const signal = new AbortController().signal;
   const probes = {
+    browser: async () => {
+      throw Error("Unexpected browser invocation");
+    },
     preflight: async () => {
       metadata++;
       return preflight;
@@ -145,7 +220,11 @@ test("actual prerequisite reads remain local and protocol guards reject absent o
           }),
         }),
       );
-    for (const query of ["Check REA prerequisites", "Test REA protocol"]) {
+    for (const query of [
+      "Check REA prerequisites",
+      "Test REA protocol",
+      "Run REA owned browser test",
+    ]) {
       expect((await send(query, null)).status).toBe(401);
       expect((await send(query, "display")).status).toBe(403);
       expect(
@@ -163,6 +242,7 @@ test("actual prerequisite reads remain local and protocol guards reject absent o
     });
     const check = await send("Test REA protocol");
     expect(check.status).toBe(409);
+    expect((await send("Run REA owned browser test")).status).toBe(409);
     expect(await check.json()).not.toHaveProperty("reaProtocol");
     expect((await send("Test REA protocol https://example.test")).status).toBe(
       200,
@@ -190,6 +270,15 @@ test("compiled REA conversation returns prerequisites and refuses unsupported pr
   });
   expect(second.status()).toBe(409);
   expect(await second.json()).not.toHaveProperty("reaProtocol");
+  const browser = await context.request.post("/api/sync/nexus", {
+    data: {
+      query: "Run REA owned browser test",
+      mode: "auto",
+      voiceConversation: true,
+    },
+  });
+  expect(browser.status()).toBe(409);
+  expect(await browser.json()).not.toHaveProperty("reaBrowserTest");
 });
 test("assistant reuses returned prerequisite/protocol views without another tool request", async ({
   page,
@@ -214,6 +303,8 @@ test("assistant reuses returned prerequisite/protocol views without another tool
       });
     const checking =
       route.request().postDataJSON().query === "Test REA protocol";
+    const browser =
+      route.request().postDataJSON().query === "Run REA owned browser test";
     return route.fulfill({
       json: {
         engine: "Nexus REA check",
@@ -223,9 +314,11 @@ test("assistant reuses returned prerequisite/protocol views without another tool
         warnings: [],
         resetHistory: true,
         clearRecordReferences: true,
-        ...(checking
-          ? { reaProtocol: protocol }
-          : { reaPrerequisites: preflight }),
+        ...(browser
+          ? { reaBrowserTest: browserObservation }
+          : checking
+            ? { reaProtocol: protocol }
+            : { reaPrerequisites: preflight }),
       },
     });
   });
@@ -260,5 +353,20 @@ test("assistant reuses returned prerequisite/protocol views without another tool
   await fs.mkdir("artifacts/conversation-rea-check", { recursive: true });
   await result.screenshot({
     path: `artifacts/conversation-rea-check/${info.project.name}.png`,
+  });
+  await input.fill("Run REA owned browser test");
+  await submit.click();
+  const browserResult = drawer.getByRole("region", {
+    name: "REA owned browser self-test results",
+    exact: true,
+  });
+  await expect(browserResult).toContainText("Fixed owned fixture verified");
+  await expect(browserResult).toContainText("Receipt: saved");
+  expect(extra).toBe(0);
+  expect(
+    await browserResult.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  ).toBe(true);
+  await browserResult.screenshot({
+    path: `artifacts/conversation-rea-check/${info.project.name}-browser.png`,
   });
 });

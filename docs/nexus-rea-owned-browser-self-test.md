@@ -20,3 +20,6 @@ The visible history can be downloaded as JSON on the controller device without a
 
 
 Saved outcomes are now also available through **Show saved REA tests** in Auto/Local conversation. The assistant reuses the same projected history and explicit export controls, without starting REA/browser work or fetching history again automatically. Historical outcomes remain separate from current readiness. See [conversational saved-result review](nexus-conversation-rea-history.md).
+
+
+The fixed self-test is now reachable through the explicit Auto/Local command **Run REA owned browser test**. It passes only the request signal to the existing adapter, accepts no caller target and reuses the returned metadata in the assistant without another automatic test. Pending receipts never cause an automatic rerun. See [conversational REA checks](nexus-conversation-rea-checks.md).

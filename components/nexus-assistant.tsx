@@ -3,6 +3,7 @@ import ReaReadiness from "./rea-readiness";
 import type {
   ReaReadiness as ReaStatus,
   ReaProtocolObservation,
+  ReaBrowserObservation,
 } from "@/lib/rea-readiness";
 import LocalModelCheck from "./local-model-check";
 import type { LocalModelCheck as ModelCheck } from "@/lib/local-model-check";
@@ -46,6 +47,7 @@ type Answer = {
   reaHistory?: ReaHistory;
   reaPrerequisites?: ReaStatus;
   reaProtocol?: ReaProtocolObservation;
+  reaBrowserTest?: ReaBrowserObservation;
   localModelHistory?: ModelHistory;
   localModelDetails?: ModelDetails;
   recordSearch?: RecordResults;
@@ -458,14 +460,18 @@ export default function NexusAssistant({
                     initialResult={answer.localModelCheck}
                   />
                 )}
-                {(answer.reaPrerequisites || answer.reaProtocol) && (
+                {(answer.reaPrerequisites ||
+                  answer.reaProtocol ||
+                  answer.reaBrowserTest) && (
                   <ReaReadiness
                     key={
                       answer.reaPrerequisites?.checkedAt ||
-                      answer.reaProtocol?.checkedAt
+                      answer.reaProtocol?.checkedAt ||
+                      answer.reaBrowserTest?.runId
                     }
                     initialResult={answer.reaPrerequisites}
                     initialProtocol={answer.reaProtocol}
+                    initialBrowserTest={answer.reaBrowserTest}
                   />
                 )}
                 {answer.reaHistory && (

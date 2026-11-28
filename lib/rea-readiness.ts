@@ -20,3 +20,11 @@ export type ReaProtocolObservation = {
   checkedAt: string;
   notice: string;
 };
+
+export type ReaBrowserObservation = {
+  runId: string;
+  receiptState: string;
+  evidenceId: string;
+  completeness: string;
+  notice: string;
+};

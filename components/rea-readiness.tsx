@@ -4,24 +4,26 @@ import ReaSelfTestHistory from "./rea-self-test-history";
 import type {
   ReaReadiness as Status,
   ReaProtocolObservation,
+  ReaBrowserObservation,
 } from "@/lib/rea-readiness";
 export default function ReaReadiness({
   initialResult,
   initialProtocol,
-}: { initialResult?: Status; initialProtocol?: ReaProtocolObservation } = {}) {
+  initialBrowserTest,
+}: {
+  initialResult?: Status;
+  initialProtocol?: ReaProtocolObservation;
+  initialBrowserTest?: ReaBrowserObservation;
+} = {}) {
   const [data, setData] = useState<Status | null>(initialResult || null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [protocol, setProtocol] = useState<ReaProtocolObservation | null>(
     initialProtocol || null,
   );
-  const [browserTest, setBrowserTest] = useState<{
-    runId: string;
-    receiptState: string;
-    evidenceId: string;
-    completeness: string;
-    notice: string;
-  } | null>(null);
+  const [browserTest, setBrowserTest] = useState<ReaBrowserObservation | null>(
+    initialBrowserTest || null,
+  );
   const pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
   async function inspect(testProtocol = false, testBrowser = false) {
@@ -60,7 +62,13 @@ export default function ReaReadiness({
     }
   }
   return (
-    <details open={initialResult || initialProtocol ? true : undefined}>
+    <details
+      open={
+        initialResult || initialProtocol || initialBrowserTest
+          ? true
+          : undefined
+      }
+    >
       <summary>REA inspection prerequisites</summary>
       <p>
         Inspect Nexus's Node runtime and the fixed isolated tool metadata. This
