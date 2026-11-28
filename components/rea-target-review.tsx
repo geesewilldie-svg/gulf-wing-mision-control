@@ -1,4 +1,5 @@
 "use client";
+import type { ReaTargetPage } from "@/lib/rea-target-page";
 import type { ReaTargetHttps } from "@/lib/rea-target-https";
 import type { ReaTargetDns } from "@/lib/rea-target-dns";
 import { useEffect, useRef, useState } from "react";
@@ -11,11 +12,12 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     [result, setResult] = useState<Review | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [page, setPage] = useState<ReaTargetPage | null>(null);
   const [https, setHttps] = useState<ReaTargetHttps | null>(null);
   const [dns, setDns] = useState<ReaTargetDns | null>(null);
-  const [operation, setOperation] = useState<"review" | "dns" | "https">(
-    "review",
-  );
+  const [operation, setOperation] = useState<
+    "review" | "dns" | "https" | "page"
+  >("review");
   const pending = useRef<AbortController | null>(null);
   function clear() {
     pending.current?.abort();
@@ -23,6 +25,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setResult(null);
     setDns(null);
     setHttps(null);
+    setPage(null);
     setBusy(false);
     setMessage("");
   }
@@ -41,6 +44,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setOperation("review");
     setDns(null);
     setHttps(null);
+    setPage(null);
     setResult(null);
     setMessage("");
     try {
@@ -80,6 +84,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setOperation("dns");
     setDns(null);
     setHttps(null);
+    setPage(null);
     setMessage("");
     try {
       const expected = reviewReaTarget(url);
@@ -113,6 +118,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
         setResult(null);
         setDns(null);
         setHttps(null);
+        setPage(null);
         setMessage((error as Error).message);
       }
     } finally {
@@ -126,6 +132,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setBusy(true);
     setOperation("https");
     setHttps(null);
+    setPage(null);
     setMessage("");
     try {
       const expected = reviewReaTarget(url);
@@ -180,7 +187,61 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
         setResult(null);
         setDns(null);
         setHttps(null);
+        setPage(null);
         setMessage((error as Error).message);
+      }
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  async function inspectPage() {
+    if (!enabled || busy || !result || https?.state !== "headers-observed")
+      return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setOperation("page");
+    setPage(null);
+    setMessage("");
+    try {
+      const expected = reviewReaTarget(url);
+      const response = await fetch("/api/sync/rea/target", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "inspect-rea-target-page",
+          url: result.url,
+        }),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok) throw Error("Page inspection unavailable.");
+      if (
+        data.version !== 1 ||
+        data.executionReady !== false ||
+        data.url !== expected.url ||
+        data.origin !== expected.origin ||
+        data.hostname !== expected.hostname ||
+        !["page-observed", "unavailable"].includes(data.state) ||
+        typeof data.checkedAt !== "string" ||
+        typeof data.notice !== "string" ||
+        data.notice.length > 2000 ||
+        !Number.isInteger(data.bytes) ||
+        data.bytes < 0 ||
+        data.bytes > 262144 ||
+        (data.state === "page-observed"
+          ? typeof data.text !== "string" ||
+            data.text.length > 262144 ||
+            !["text/html", "text/plain"].includes(data.mediaType)
+          : data.text !== null || data.bytes !== 0 || data.mediaType !== null)
+      )
+        throw Error("Page response is unsupported.");
+      setPage(data);
+    } catch {
+      if (!controller.signal.aborted) {
+        setPage(null);
+        setMessage("Page inspection unavailable; no source accepted.");
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -254,17 +315,19 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
       )}
       {busy && (
         <p role="status">
-          {operation === "https"
-            ? "Checking one pinned HTTPS endpoint…"
-            : operation === "dns"
-              ? "Checking server DNS only…"
-              : "Reviewing address format locally…"}
+          {operation === "page"
+            ? "Reading one bounded page…"
+            : operation === "https"
+              ? "Checking one pinned HTTPS endpoint…"
+              : operation === "dns"
+                ? "Checking server DNS only…"
+                : "Reviewing address format locally…"}
         </p>
       )}
       {message && <p role="status">{message}</p>}
       {result && (
         <section aria-label="Reviewed REA website target">
-          <h4>Reviewed address — inspection not connected</h4>
+          <h4>Reviewed address — REA browser not connected</h4>
           <p style={{ overflowWrap: "anywhere" }}>Address: {result.url}</p>
           <p style={{ overflowWrap: "anywhere" }}>Origin: {result.origin}</p>
           <p style={{ overflowWrap: "anywhere" }}>
@@ -327,6 +390,54 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
                 </button>
               </div>
             </>
+          )}
+          {https?.state === "headers-observed" && (
+            <>
+              <p>
+                Read one page with a fresh DNS-pinned HTTPS GET, up to 256 KiB.
+                No redirects, scripts, links or subresources will be loaded.
+                Source stays in this view until cleared.
+              </p>
+              <div className="nexus-actions">
+                <button
+                  disabled={busy || !enabled}
+                  onClick={() => void inspectPage()}
+                >
+                  Inspect bounded page source
+                </button>
+              </div>
+            </>
+          )}
+          {page && (
+            <section aria-label="REA bounded page observation">
+              <h4>
+                {page.state === "page-observed"
+                  ? "Bounded page source observed"
+                  : "Page inspection unavailable"}
+              </h4>
+              <p>{page.notice}</p>
+              <p>
+                {page.bytes} bytes · Checked {page.checkedAt}
+              </p>
+              {page.text !== null && (
+                <label
+                  style={{ display: "grid", gap: "var(--nexus-space-2, 8px)" }}
+                >
+                  Untrusted page source
+                  <textarea
+                    aria-label="Untrusted page source"
+                    readOnly
+                    value={page.text}
+                    rows={12}
+                    style={{
+                      width: "100%",
+                      minWidth: 0,
+                      boxSizing: "border-box",
+                    }}
+                  />
+                </label>
+              )}
+            </section>
           )}
           {https && (
             <section aria-label="REA target HTTPS observation">

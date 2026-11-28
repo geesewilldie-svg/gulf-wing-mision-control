@@ -215,7 +215,7 @@ test("desktop/phone review is explicit, bound to its submitted address and clear
   await input.fill("https://EXAMPLE.com/a/../b");
   await submit.click();
   await expect(result).toContainText("https://example.com/b");
-  await expect(result).toContainText("inspection not connected");
+  await expect(result).toContainText("REA browser not connected");
   expect(calls).toBe(1);
   expect(
     await result.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),

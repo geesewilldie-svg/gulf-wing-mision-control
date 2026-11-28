@@ -3,6 +3,7 @@ import {
   Agent,
   type RequestOptions,
 } from "node:https";
+import type { IncomingMessage } from "node:http";
 import { checkServerIdentity, type TLSSocket } from "node:tls";
 import { isIP } from "node:net";
 import type { LookupFunction } from "node:net";
@@ -16,10 +17,12 @@ function canonical(value: string) {
     ? new URL(`http://[${value}]/`).hostname.slice(1, -1)
     : value;
 }
-export async function pinnedReaHead(
+export async function pinnedReaRequest<T>(
   target: ReturnType<typeof reviewReaTarget>,
   address: Address,
   signal: AbortSignal,
+  method: "HEAD" | "GET",
+  consume: (response: IncomingMessage) => Promise<T>,
   request = httpsRequest,
 ) {
   if (
@@ -52,7 +55,7 @@ export async function pinnedReaHead(
     hostname: target.hostname,
     port: 443,
     path: target.pathname,
-    method: "HEAD",
+    method,
     servername: target.hostname,
     rejectUnauthorized: true,
     checkServerIdentity: (_host, cert) =>
@@ -67,16 +70,13 @@ export async function pinnedReaHead(
     headers: {
       Host: target.hostname,
       Accept: "*/*",
+      ...(method === "GET" ? { "Accept-Encoding": "identity" } : {}),
       "User-Agent": "NexusTargetCheck/1",
       Connection: "close",
     },
   };
   try {
-    return await new Promise<{
-      status: number;
-      contentType: string | null;
-      contentLength: number | null;
-    }>((resolve, reject) => {
+    return await new Promise<T>((resolve, reject) => {
       const peer = (socket: TLSSocket) =>
         socket.authorized === true &&
         typeof socket.remoteAddress === "string" &&
@@ -93,26 +93,14 @@ export async function pinnedReaHead(
             res.rawHeaders.length > 100
           )
             throw Error("Unsupported response");
-          const type = res.headers["content-type"],
-            length = res.headers["content-length"];
-          resolve({
-            status: res.statusCode!,
-            contentType:
-              typeof type === "string" &&
-              type.length <= 200 &&
-              !/[\x00-\x1f\x7f-\x9f]/.test(type)
-                ? type
-                : null,
-            contentLength:
-              typeof length === "string" &&
-              /^\d{1,16}$/.test(length) &&
-              Number.isSafeInteger(Number(length))
-                ? Number(length)
-                : null,
-          });
+          void consume(res)
+            .then(resolve, reject)
+            .finally(() => {
+              res.destroy();
+              req.destroy();
+            });
         } catch (error) {
           reject(error);
-        } finally {
           res.destroy();
           req.destroy();
         }
@@ -145,6 +133,39 @@ export async function pinnedReaHead(
   } finally {
     agent.destroy();
   }
+}
+export async function pinnedReaHead(
+  target: ReturnType<typeof reviewReaTarget>,
+  address: Address,
+  signal: AbortSignal,
+  request = httpsRequest,
+) {
+  return pinnedReaRequest(
+    target,
+    address,
+    signal,
+    "HEAD",
+    async (res) => {
+      const type = res.headers["content-type"],
+        length = res.headers["content-length"];
+      return {
+        status: res.statusCode!,
+        contentType:
+          typeof type === "string" &&
+          type.length <= 200 &&
+          !/[\x00-\x1f\x7f-\x9f]/.test(type)
+            ? type
+            : null,
+        contentLength:
+          typeof length === "string" &&
+          /^\d{1,16}$/.test(length) &&
+          Number.isSafeInteger(Number(length))
+            ? Number(length)
+            : null,
+      };
+    },
+    request,
+  );
 }
 const probes = { dns: observeReaTargetDns, head: pinnedReaHead };
 let active = 0;

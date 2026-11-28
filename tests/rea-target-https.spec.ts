@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   pinnedReaHead,
+  pinnedReaRequest,
   observeReaTargetHttps,
 } from "../lib/server/rea-target-https";
 import { reviewReaTarget } from "../lib/rea-target-review";
@@ -431,4 +432,32 @@ test("desktop/phone HTTPS action stays explicit and clears stale results after e
   expect(heads).toBe(2);
   await input.fill("https://example.com/edited");
   await expect(result).toHaveCount(0);
+});
+
+test("pinned GET shares TLS-before-send and requests identity encoding", async () => {
+  const mock = transport();
+  expect(
+    await pinnedReaRequest(
+      target,
+      address,
+      signal(),
+      "GET",
+      async (res) => res.statusCode,
+      mock.factory,
+    ),
+  ).toBe(200);
+  expect(mock.options.method).toBe("GET");
+  expect(mock.options.headers["Accept-Encoding"]).toBe("identity");
+  const wrong = transport("127.0.0.1");
+  await expect(
+    pinnedReaRequest(
+      target,
+      address,
+      signal(),
+      "GET",
+      async () => "unreachable",
+      wrong.factory,
+    ),
+  ).rejects.toThrow();
+  expect(wrong.ended).toBe(0);
 });

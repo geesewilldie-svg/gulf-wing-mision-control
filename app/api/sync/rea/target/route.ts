@@ -1,3 +1,4 @@
+import { observeReaTargetPage } from "@/lib/server/rea-target-page";
 import { observeReaTargetHttps } from "@/lib/server/rea-target-https";
 import { observeReaTargetDns } from "@/lib/server/rea-target-dns";
 import {
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
         "review-rea-target",
         "check-rea-target-dns",
         "check-rea-target-https",
+        "inspect-rea-target-page",
       ].includes(body.action) ||
       !Object.hasOwn(body, "url")
     )
@@ -32,6 +34,8 @@ export async function POST(request: Request) {
         "Choose the target-review action with exactly one URL.",
       );
     request.signal.throwIfAborted();
+    if (body.action === "inspect-rea-target-page")
+      return response(await observeReaTargetPage(body.url, request.signal));
     if (body.action === "check-rea-target-https")
       return response(await observeReaTargetHttps(body.url, request.signal));
     if (body.action === "check-rea-target-dns")
