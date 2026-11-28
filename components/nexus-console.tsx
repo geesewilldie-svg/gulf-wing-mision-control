@@ -1,4 +1,5 @@
 "use client";
+import ReaTargetReview from "./rea-target-review";
 import CurrentRecordSearch from "./current-record-search";
 import LocalCapturePreview from "./local-capture-preview";
 import NexusFileGalaxy from "./nexus-file-galaxy";
@@ -244,6 +245,9 @@ export default function NexusConsole() {
               sharing permission. Existing chat subscriptions do not grant API
               access. No paid service or credential has been enabled for you.
             </p>
+            <ReaTargetReview
+              enabled={!disabled && connection === "Models and tools"}
+            />
             <HubModelCatalog disabled={disabled} />
             <HubArchiveHistory disabled={disabled} />
             <details className="nexus-tool-inventory">

@@ -588,3 +588,6 @@ Owned-browser session-result export — November 28, 2026: completed REA self-te
 
 
 Pinned REA acceptance continuity — November 28, 2026: a checksum-verified isolated Node v24.22.1 and locked/scripts-disabled REA 6.10.1 stage now execute the previously skipped real catalog and owned-loopback browser tests. A repeatable developer integration gate checks fixture/runtime/source identity and requires four clean real checks with no skips/flaky results. This establishes the owned Linux fixture, without changing system Node, app configuration or native Windows readiness. See [real REA integration gate](../nexus-rea-integration-testing.md).
+
+
+Website target-review prerequisite — November 28, 2026: Connections now supports explicit canonical HTTPS target review with strict credentials/query/fragment/port/IP/local-name exclusions, controller/origin/exact-body guards and returned-target/UI freshness checks. It performs no DNS/network/browser/REA action and always reports execution unavailable. DNS/address, redirects/origin and browser/subresource enforcement remain mandatory before any caller-site inspection. See [target review](../nexus-rea-target-review.md).

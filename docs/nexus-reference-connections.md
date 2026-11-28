@@ -104,3 +104,6 @@ Creation continuation: [a separate explicit local model-creation action](nexus-r
 Created-model continuity: [current runtime model inspection](nexus-runtime-model-check.md) connects a retained creation run to fresh local catalog/metadata evidence and, when matched and completion-capable, a separate explicit diagnostic. Historical uncertainty is preserved; no creation retry, provider request or default-model change is added.
 
 Inference-test continuity: [saved local diagnostics](nexus-local-model-check-history.md) preserve completed fixed-test metadata and provide explicit controller history/export after refresh. Historical results remain separate from current model identity/readiness; no runtime request, provider activation or model selection occurs when reading history.
+
+
+Caller-site workflow prerequisite: [website target review](nexus-rea-target-review.md) now displays an exact normalized HTTPS address/origin without DNS, network, browser or tool effects. It does not enable website inspection; execution-time address/redirect/browser traffic enforcement remains pending.
