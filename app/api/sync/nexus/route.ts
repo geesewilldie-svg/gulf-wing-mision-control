@@ -1,3 +1,5 @@
+import { pageSourceIntent } from "@/lib/page-source-intent";
+import { conversationPageSource } from "@/lib/server/conversation-page-source";
 import { reaCheckIntent } from "@/lib/rea-check-intent";
 import { conversationReaCheck } from "@/lib/server/conversation-rea-check";
 import { reaHistoryIntent } from "@/lib/rea-history-intent";
@@ -209,6 +211,17 @@ export async function POST(request: Request) {
           data.resetHistory === true,
       });
     };
+    const pageSourceCommand = pageSourceIntent(body.query);
+    if (pageSourceCommand) {
+      if (!["auto", "local"].includes(body.mode as string))
+        throw new SyncError(
+          403,
+          "Page-source inspection requires Auto or Local mode.",
+        );
+      return reply(
+        await conversationPageSource(pageSourceCommand, request.signal),
+      );
+    }
     const reaCheckCommand = reaCheckIntent(body.query);
     if (reaCheckCommand) {
       if (!["auto", "local"].includes(body.mode as string))

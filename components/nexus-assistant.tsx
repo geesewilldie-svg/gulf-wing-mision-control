@@ -1,4 +1,5 @@
 "use client";
+import type { ReaTargetPage } from "@/lib/rea-target-page";
 import ReaReadiness from "./rea-readiness";
 import type {
   ReaReadiness as ReaStatus,
@@ -42,6 +43,7 @@ const AssistantContext = createContext({
 });
 export const useNexusAssistant = () => useContext(AssistantContext);
 type Answer = {
+  pageObservation?: ReaTargetPage;
   localModels?: ModelCatalog;
   localModelCheck?: ModelCheck;
   reaHistory?: ReaHistory;
@@ -452,6 +454,40 @@ export default function NexusAssistant({
               <article className="nexus-answer">
                 <h3>{answer.engine}</h3>
                 <p>{answer.answer}</p>
+                {answer.pageObservation && (
+                  <section aria-label="Conversation page-source observation">
+                    <p style={{ overflowWrap: "anywhere" }}>
+                      Target: {answer.pageObservation.url}
+                    </p>
+                    <p>
+                      Observed {answer.pageObservation.checkedAt} ·{" "}
+                      {answer.pageObservation.bytes} bytes
+                    </p>
+                    <p>{answer.pageObservation.notice}</p>
+                    {answer.pageObservation.state === "page-observed" &&
+                      answer.pageObservation.text !== null && (
+                        <label
+                          style={{
+                            display: "grid",
+                            gap: "var(--nexus-space-2, 8px)",
+                          }}
+                        >
+                          Untrusted page source
+                          <textarea
+                            aria-label="Conversation untrusted page source"
+                            readOnly
+                            value={answer.pageObservation.text}
+                            rows={12}
+                            style={{
+                              width: "100%",
+                              minWidth: 0,
+                              boxSizing: "border-box",
+                            }}
+                          />
+                        </label>
+                      )}
+                  </section>
+                )}
                 {answer.localModelCheck && (
                   <LocalModelCheck
                     key={answer.localModelCheck.runId}

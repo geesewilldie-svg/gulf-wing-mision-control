@@ -603,3 +603,5 @@ Controlled page-inspection prerequisite: the internal bounded UTF-8 page reader 
 Controlled bounded page-source inspection is now connected as a separate explicit action with fresh DNS, the shared pinned TLS transport and inert source presentation. It enables no browser/REA execution. See `../nexus-rea-target-page.md`.
 
 Bounded page-source observations now support an explicit browser JSON export with exact-target context and unsigned/untrusted-source limitations. This does not enable REA browser execution or create a server-side receipt.
+
+Explicit conversational page inspection: “Inspect page source https://…” now invokes the existing bounded pinned GET service in Auto/Local mode and renders untrusted source separately from answer/history. It adds no browser/REA/provider execution. See `../nexus-conversation-page-source.md`.
