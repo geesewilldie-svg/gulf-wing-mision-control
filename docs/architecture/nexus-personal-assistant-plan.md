@@ -591,3 +591,6 @@ Pinned REA acceptance continuity — November 28, 2026: a checksum-verified isol
 
 
 Website target-review prerequisite — November 28, 2026: Connections now supports explicit canonical HTTPS target review with strict credentials/query/fragment/port/IP/local-name exclusions, controller/origin/exact-body guards and returned-target/UI freshness checks. It performs no DNS/network/browser/REA action and always reports execution unavailable. DNS/address, redirects/origin and browser/subresource enforcement remain mandatory before any caller-site inspection. See [target review](../nexus-rea-target-review.md).
+
+
+Explicit target DNS observation — November 28, 2026: reviewed HTTPS targets now offer a separate bounded A/AAAA observation through the configured server resolver. All-answer conservative address checks, mixed/private withholding, partial-failure refusal, cancellation/admission and URL-bound UI snapshots preserve fail-closed behavior. No target HTTP/browser/REA request or execution grant is added; actual transport pinning and redirect/subresource controls remain required. See [DNS observation](../nexus-rea-target-dns.md).

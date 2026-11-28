@@ -1,4 +1,5 @@
 "use client";
+import type { ReaTargetDns } from "@/lib/rea-target-dns";
 import { useEffect, useRef, useState } from "react";
 import {
   reviewReaTarget,
@@ -9,11 +10,14 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     [result, setResult] = useState<Review | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [dns, setDns] = useState<ReaTargetDns | null>(null);
+  const [operation, setOperation] = useState<"review" | "dns">("review");
   const pending = useRef<AbortController | null>(null);
   function clear() {
     pending.current?.abort();
     pending.current = null;
     setResult(null);
+    setDns(null);
     setBusy(false);
     setMessage("");
   }
@@ -29,6 +33,8 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
+    setOperation("review");
+    setDns(null);
     setResult(null);
     setMessage("");
     try {
@@ -56,6 +62,51 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
       setResult(data);
     } catch (error) {
       if (!controller.signal.aborted) setMessage((error as Error).message);
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  async function checkDns() {
+    if (!enabled || busy || !result) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setOperation("dns");
+    setDns(null);
+    setMessage("");
+    try {
+      const expected = reviewReaTarget(url);
+      const response = await fetch("/api/sync/rea/target", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "check-rea-target-dns",
+          url: result.url,
+        }),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok)
+        throw Error(data.error || "Target DNS check unavailable.");
+      if (
+        data.version !== 1 ||
+        data.executionReady !== false ||
+        data.url !== expected.url ||
+        data.origin !== expected.origin ||
+        data.hostname !== expected.hostname ||
+        !["public-only", "blocked", "unavailable"].includes(data.state) ||
+        !Array.isArray(data.addresses) ||
+        data.addresses.length > 64
+      )
+        throw Error("Target DNS response is unsupported.");
+      setDns(data);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setResult(null);
+        setDns(null);
+        setMessage((error as Error).message);
+      }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
@@ -126,7 +177,13 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
       {!enabled && (
         <p>Open Models and tools with controller access to review a target.</p>
       )}
-      {busy && <p role="status">Reviewing address format locally…</p>}
+      {busy && (
+        <p role="status">
+          {operation === "dns"
+            ? "Checking server DNS only…"
+            : "Reviewing address format locally…"}
+        </p>
+      )}
       {message && <p role="status">{message}</p>}
       {result && (
         <section aria-label="Reviewed REA website target">
@@ -138,6 +195,45 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
           </p>
           <p>Reviewed {result.reviewedAt}</p>
           <p>{result.notice}</p>
+          <p>
+            A separate DNS check sends only this hostname to the Nexus server's
+            configured DNS resolver. It does not connect to the website or start
+            REA.
+          </p>
+          <div className="nexus-actions">
+            <button disabled={busy || !enabled} onClick={() => void checkDns()}>
+              Check target DNS
+            </button>
+          </div>
+          {dns && (
+            <section aria-label="REA target DNS observation">
+              <h4>
+                {dns.state === "public-only"
+                  ? "Public-only DNS observation"
+                  : dns.state === "blocked"
+                    ? "DNS target blocked"
+                    : "DNS observation unavailable"}
+              </h4>
+              <p>
+                {dns.answerCount} distinct answers · {dns.blockedAnswers}{" "}
+                outside the public-address profile · Checked {dns.checkedAt}
+              </p>
+              <p>{dns.notice}</p>
+              {dns.addresses.length > 0 && (
+                <ul>
+                  {dns.addresses.map((item) => (
+                    <li
+                      key={item.family + item.address}
+                      style={{ overflowWrap: "anywhere" }}
+                    >
+                      IPv{item.family}: {item.address} · Reported TTL {item.ttl}
+                      s
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
         </section>
       )}
     </details>

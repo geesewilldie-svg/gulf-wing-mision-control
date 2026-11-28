@@ -1,3 +1,4 @@
+import { observeReaTargetDns } from "@/lib/server/rea-target-dns";
 import {
   authorized,
   sameOrigin,
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
       !body ||
       Array.isArray(body) ||
       Object.keys(body).length !== 2 ||
-      body.action !== "review-rea-target" ||
+      !["review-rea-target", "check-rea-target-dns"].includes(body.action) ||
       !Object.hasOwn(body, "url")
     )
       throw new SyncError(
@@ -26,6 +27,8 @@ export async function POST(request: Request) {
         "Choose the target-review action with exactly one URL.",
       );
     request.signal.throwIfAborted();
+    if (body.action === "check-rea-target-dns")
+      return response(await observeReaTargetDns(body.url, request.signal));
     let result;
     try {
       result = reviewReaTarget(body.url);
