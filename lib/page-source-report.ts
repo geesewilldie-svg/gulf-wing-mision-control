@@ -1,0 +1,12 @@
+export type PageSourceReport = {
+  kind: "html" | "plain-text";
+  title: string | null;
+  description: string | null;
+  headings: { level: number; text: string }[];
+  links: number;
+  scripts: number;
+  images: number;
+  forms: number;
+  scannedNodes: number;
+  truncated: boolean;
+};

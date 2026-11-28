@@ -1,4 +1,5 @@
 "use client";
+import PageSourceReport from "./page-source-report";
 import type { ReaTargetPage } from "@/lib/rea-target-page";
 import ReaReadiness from "./rea-readiness";
 import type {
@@ -464,6 +465,11 @@ export default function NexusAssistant({
                       {answer.pageObservation.bytes} bytes
                     </p>
                     <p>{answer.pageObservation.notice}</p>
+                    {answer.pageObservation.report && (
+                      <PageSourceReport
+                        report={answer.pageObservation.report}
+                      />
+                    )}
                     {answer.pageObservation.state === "page-observed" &&
                       answer.pageObservation.text !== null && (
                         <label

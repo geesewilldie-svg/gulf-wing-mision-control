@@ -1,4 +1,5 @@
 "use client";
+import PageSourceReport from "./page-source-report";
 import { reaPageExport } from "@/lib/rea-page-export";
 import type { ReaTargetPage } from "@/lib/rea-target-page";
 import type { ReaTargetHttps } from "@/lib/rea-target-https";
@@ -444,6 +445,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
               <p>
                 {page.bytes} bytes · Checked {page.checkedAt}
               </p>
+              {page.report && <PageSourceReport report={page.report} />}
               {page.text !== null && (
                 <label
                   style={{ display: "grid", gap: "var(--nexus-space-2, 8px)" }}

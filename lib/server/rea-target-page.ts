@@ -1,3 +1,4 @@
+import { pageSourceReport } from "./page-source-report";
 import { reviewReaTarget } from "../rea-target-review";
 import type { ReaTargetPage } from "../rea-target-page";
 import { observeReaTargetDns, publicReaAddress } from "./rea-target-dns";
@@ -57,6 +58,7 @@ export async function observeReaTargetPage(
     return {
       ...base,
       ...body,
+      report: pageSourceReport(body.text, body.mediaType),
       checkedAt: new Date().toISOString(),
       state: "page-observed",
       notice:

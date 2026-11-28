@@ -1,3 +1,4 @@
+import { pageSourceReport } from "../lib/server/page-source-report";
 import { test, expect } from "@playwright/test";
 import { observeReaTargetPage } from "../lib/server/rea-target-page";
 import { reviewReaTarget } from "../lib/rea-target-review";
@@ -120,6 +121,10 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
         checkedAt: new Date().toISOString(),
         state: "page-observed",
         text: source,
+        report: pageSourceReport(
+          '<title>Example title</title><h1>Example heading</h1><a href="/next">next</a>',
+          "text/html",
+        ),
         bytes: source.length,
         mediaType: "text/html",
         notice: "Untrusted source only",
@@ -159,6 +164,10 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
     name: "REA bounded page observation",
   });
   await expect(region.getByRole("textbox")).toHaveValue(source);
+  await expect(
+    region.getByRole("region", { name: "Page source report" }),
+  ).toContainText("Example title");
+  await expect(region).toContainText("Example heading");
   expect(
     await page.evaluate(() => Reflect.get(window, "__reaExecuted")),
   ).toBeUndefined();
@@ -179,6 +188,7 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
   );
   const saved = JSON.parse(await fs.readFile((await download.path())!, "utf8"));
   expect(saved.source).toBe(source);
+  expect(saved.report.title).toBe("Example title");
   expect(saved.target.url).toBe(target.url);
   expect(saved.executionReady).toBe(false);
   expect(saved.limitations).toContain("not a signed receipt");
@@ -187,11 +197,9 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
     44,
   );
   await fs.mkdir("artifacts/rea-target-page", { recursive: true });
-  await downloadButton
-    .locator("..")
-    .screenshot({
-      path: `artifacts/rea-target-page/${info.project.name}-export.png`,
-    });
+  await downloadButton.locator("..").screenshot({
+    path: `artifacts/rea-target-page/${info.project.name}-export.png`,
+  });
   await region.screenshot({
     path: `artifacts/rea-target-page/${info.project.name}.png`,
   });

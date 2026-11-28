@@ -1,3 +1,4 @@
+import { pageSourceReport } from "../lib/server/page-source-report";
 import { test, expect } from "@playwright/test";
 import { pageSourceIntent } from "../lib/page-source-intent";
 import { conversationPageSource } from "../lib/server/conversation-page-source";
@@ -16,6 +17,10 @@ const observation = {
   bytes: 40,
   mediaType: "text/html",
   notice: "Untrusted source; no browser execution.",
+  report: pageSourceReport(
+    "<title>Conversation example</title><h1>Local report</h1>",
+    "text/html",
+  ),
 };
 test("exact command validates URL and refuses additional instructions", () => {
   expect(
@@ -138,6 +143,7 @@ test("conversation source is inert, fits both layouts and is not automatically r
     name: "Conversation page-source observation",
   });
   await expect(region.getByRole("textbox")).toHaveValue(observation.text);
+  await expect(region).toContainText("Conversation example");
   expect(
     await page.evaluate(() => Reflect.get(window, "__sourceRan")),
   ).toBeUndefined();

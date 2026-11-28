@@ -1,0 +1,9 @@
+# Local page-source report
+
+A successful bounded HTML page observation now includes a deterministic source inventory: declared title/description, first thirty nonempty H1–H6 headings, and counts of link-bearing anchors, scripts, images and forms. Connections and conversation show the same read-only report above raw source. The explicit Connections JSON export projects the report alongside the original source and target context. Plain-text responses identify themselves without HTML inventory.
+
+Parsing uses pinned MIT-licensed `parse5` 8.0.0 with scripting disabled; this is an HTML parser, not a browser. It performs no network requests, JavaScript, stylesheet/subresource loads or model calls. HTML entities are decoded and rendered as React text, never inserted as HTML. Template contents are excluded, including their headings/resources. Script/style text does not contribute heading/title text. Counts describe source declarations, not rendered visibility, behavior, safety, technology identity or factual truth. Declared headings may be hidden in a rendered site.
+
+The existing 256 KiB source limit still applies. Traversal stops at 20,000 nodes and marks counts partial when that limit leaves nodes unvisited. Titles/headings are capped at 300 characters, descriptions at 600, and headings at thirty. Plain source remains available for review. The report neither changes transport policy nor grants browser/REA execution. Earlier exports/observations without a report remain supported.
+
+Tests exercise HTML entity/attribute parsing, malformed/raw-text/comment handling, template exclusion, source/text/headings/node limits, shared desktop/phone display and inclusion in the JSON download. These are parser and fixture checks; they do not establish live public website acceptance or native Windows browser behavior.

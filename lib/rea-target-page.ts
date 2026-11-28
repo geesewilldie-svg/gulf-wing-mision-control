@@ -1,4 +1,6 @@
+import type { PageSourceReport } from "./page-source-report";
 export type ReaTargetPage = {
+  report?: PageSourceReport;
   version: 1;
   url: string;
   origin: string;
