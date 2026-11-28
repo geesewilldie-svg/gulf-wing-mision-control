@@ -58,7 +58,7 @@ export async function observeReaTargetPage(
     return {
       ...base,
       ...body,
-      report: pageSourceReport(body.text, body.mediaType),
+      report: pageSourceReport(body.text, body.mediaType, target.url),
       checkedAt: new Date().toISOString(),
       state: "page-observed",
       notice:

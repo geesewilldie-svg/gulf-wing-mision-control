@@ -1,3 +1,4 @@
+import { reviewReaTarget } from "../rea-target-review";
 import { parse, type DefaultTreeAdapterMap } from "parse5";
 import type { PageSourceReport } from "../page-source-report";
 type Node = DefaultTreeAdapterMap["node"];
@@ -23,10 +24,11 @@ function textContent(node: Node, max: number): string {
   }
   return result.replace(/\s+/g, " ").trim().slice(0, max);
 }
-/** Source inventory only: no DOM/browser, URL resolution, fetch, or model. */
+/** Source inventory only: no DOM/browser, fetch, or model. */
 export function pageSourceReport(
   source: string,
   mediaType: string,
+  targetUrl?: string,
 ): PageSourceReport {
   if (Buffer.byteLength(source, "utf8") > 256 * 1024)
     throw Error("Source exceeds report limit");
@@ -45,6 +47,8 @@ export function pageSourceReport(
   if (mediaType === "text/plain") return result;
   if (mediaType !== "text/html") throw Error("Unsupported report media type");
   const pending: Node[] = [parse(source, { scriptingEnabled: false })];
+  const candidates: { href: string; label: string }[] = [];
+  let baseDeclared = false;
   while (pending.length && result.scannedNodes < NODE_LIMIT) {
     const node = pending.pop()!;
     result.scannedNodes++;
@@ -71,6 +75,12 @@ export function pageSourceReport(
       }
       if (tag === "a" && node.attrs.some((a) => a.name === "href"))
         result.links++;
+      if (tag === "base" && node.attrs.some((a) => a.name === "href"))
+        baseDeclared = true;
+      if (tag === "a" && candidates.length < 200) {
+        const href = node.attrs.find((a) => a.name === "href")?.value;
+        if (href) candidates.push({ href, label: textContent(node, 120) });
+      }
       if (tag === "script") result.scripts++;
       if (tag === "img") result.images++;
       if (tag === "form") result.forms++;
@@ -78,5 +88,39 @@ export function pageSourceReport(
     pending.push(...children(node).slice().reverse());
   }
   result.truncated = pending.length > 0;
+  if (targetUrl) {
+    const target = reviewReaTarget(targetUrl);
+    result.linkTargets = [];
+    const seen = new Set<string>();
+    for (const candidate of candidates) {
+      if (result.linkTargets.length >= 20) break;
+      if (
+        candidate.href.length > 2000 ||
+        /[\s\\\x00-\x1f\x7f]/.test(candidate.href)
+      )
+        continue;
+      // A declared base or partial scan makes relative-link interpretation ambiguous.
+      if (
+        (baseDeclared || result.truncated) &&
+        !/^https:\/\//i.test(candidate.href)
+      )
+        continue;
+      try {
+        const linked = reviewReaTarget(
+          new URL(candidate.href, target.url).href,
+        );
+        if (seen.has(linked.url)) continue;
+        seen.add(linked.url);
+        result.linkTargets.push({
+          url: linked.url,
+          label: candidate.label || linked.hostname,
+          relation:
+            linked.origin === target.origin ? "same-origin" : "other-origin",
+        });
+      } catch {
+        /* Unsupported/secret-bearing/local links are not offered. */
+      }
+    }
+  }
   return result;
 }

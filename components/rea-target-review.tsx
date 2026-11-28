@@ -445,7 +445,17 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
               <p>
                 {page.bytes} bytes · Checked {page.checkedAt}
               </p>
-              {page.report && <PageSourceReport report={page.report} />}
+              {page.report && (
+                <PageSourceReport
+                  report={page.report}
+                  disabled={busy || !enabled}
+                  onSelect={(value) => {
+                    const selected = reviewReaTarget(value);
+                    clear();
+                    setUrl(selected.url);
+                  }}
+                />
+              )}
               {page.text !== null && (
                 <label
                   style={{ display: "grid", gap: "var(--nexus-space-2, 8px)" }}

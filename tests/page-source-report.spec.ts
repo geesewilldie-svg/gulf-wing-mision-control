@@ -43,3 +43,35 @@ test("comments, raw script text and malformed markup do not invent source elemen
   expect(report.images).toBe(0);
   expect(report.headings).toEqual([{ level: 2, text: "Actual <img>" }]);
 });
+
+test("link inventory resolves reviewed targets without offering secret/local/executable destinations", () => {
+  const report = pageSourceReport(
+    '<a href="/next">Next &amp; more</a><a href="/next">Duplicate</a><a href="https://other.org/work">Other</a><a href="javascript:alert(1)">Bad</a><a href="https://localhost/">Local</a><a href="https://example.com/?secret=1">Secret</a><a href="#part">Fragment</a><a href="https://user:pass@example.com/">Credential</a>',
+    "text/html",
+    "https://example.com/path",
+  );
+  expect(report.linkTargets).toEqual([
+    {
+      url: "https://example.com/next",
+      label: "Next & more",
+      relation: "same-origin",
+    },
+    { url: "https://other.org/work", label: "Other", relation: "other-origin" },
+  ]);
+  const base = pageSourceReport(
+    '<a href="/ambiguous">Relative</a><a href="https://other.org/work">Absolute</a><base href="https://elsewhere.org/">',
+    "text/html",
+    "https://example.com/path",
+  );
+  expect(base.linkTargets?.map((link) => link.url)).toEqual([
+    "https://other.org/work",
+  ]);
+  const many = pageSourceReport(
+    Array.from({ length: 40 }, (_, i) => `<a href="/path${i}">${i}</a>`).join(
+      "",
+    ),
+    "text/html",
+    "https://example.com/path",
+  );
+  expect(many.linkTargets).toHaveLength(20);
+});

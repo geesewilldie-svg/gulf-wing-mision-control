@@ -124,6 +124,7 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
         report: pageSourceReport(
           '<title>Example title</title><h1>Example heading</h1><a href="/next">next</a>',
           "text/html",
+          target.url,
         ),
         bytes: source.length,
         mediaType: "text/html",
@@ -203,7 +204,17 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
   await region.screenshot({
     path: `artifacts/rea-target-page/${info.project.name}.png`,
   });
-  await input.fill("https://example.com/other");
+  const selectLink = region.getByRole("button", {
+    name: "Select linked target",
+    exact: true,
+  });
+  await expect(selectLink).toBeVisible();
+  await selectLink.click();
+  await expect(input).toHaveValue("https://example.com/next");
+  expect(gets).toBe(1);
+  await expect(
+    page.getByRole("region", { name: "Reviewed REA website target" }),
+  ).toHaveCount(0);
   await expect(region).toHaveCount(0);
   await expect(downloadButton).toHaveCount(0);
 });

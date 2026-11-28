@@ -1,4 +1,9 @@
 export type PageSourceReport = {
+  linkTargets?: {
+    url: string;
+    label: string;
+    relation: "same-origin" | "other-origin";
+  }[];
   kind: "html" | "plain-text";
   title: string | null;
   description: string | null;

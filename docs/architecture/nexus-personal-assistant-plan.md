@@ -607,3 +607,5 @@ Bounded page-source observations now support an explicit browser JSON export wit
 Explicit conversational page inspection: “Inspect page source https://…” now invokes the existing bounded pinned GET service in Auto/Local mode and renders untrusted source separately from answer/history. It adds no browser/REA/provider execution. See `../nexus-conversation-page-source.md`.
 
 Local page-source report: bounded inspections now expose declared title/description, first headings and source resource counts through a pinned inert HTML parser. The report is shared by Connections/conversation and explicit JSON export; it does not infer rendered behavior or enable REA browser access. See `../nexus-page-source-report.md`.
+
+Source-link target continuation: bounded reports now offer reviewed URL candidates with same/other-origin classification. Connections selection only fills and resets target review; it performs no network operation or automatic traversal. See `../nexus-source-link-targets.md`.

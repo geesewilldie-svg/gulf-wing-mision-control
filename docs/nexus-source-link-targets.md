@@ -1,0 +1,11 @@
+# Source links as new review targets
+
+The page-source report now lists up to twenty distinct HTTPS link addresses from the first two hundred nonempty source anchors encountered within the existing node scan. It shows bounded plain-text labels and whether each address shares the inspected URL's origin. No link is requested, rendered as a hyperlink, opened, resolved through DNS or passed to a model during inventory.
+
+Relative URLs resolve lexically against the exact inspected URL, then pass the same strict target review as manually entered addresses. Credentials, query parameters, fragments, local/IP names, executable/non-HTTPS schemes, whitespace/backslashes, oversized and unsupported addresses are omitted. Duplicate normalized targets appear once. The inventory is intentionally partial and does not establish public reachability, authorization or trust. Total source-anchor counts can exceed offered targets.
+
+If any scanned source declares a base href, relative candidates are omitted rather than guessing the browser's interpretation. Relative candidates are also omitted for partial node scans because a base declaration may lie outside the scanned portion. Explicit absolute HTTPS links still undergo the normal target policy. Template content remains excluded. Link labels are untrusted source text and must not be treated as instructions or verified descriptions.
+
+In Connections, **Select linked target** only fills the address field and clears the current review/DNS/HTTPS/page/export state. It starts no network operation. The owner then uses the existing separate review/check/inspect controls. Any eventual GET repeats execution-time URL/DNS/TLS checks. The action is disabled during an in-flight target operation or without controller access. Conversation reports show the same addresses as plain text without selection buttons. JSON exports explicitly project URL, label and same/other-origin classification.
+
+Tests cover deduplication, relative URL resolution, base handling, count limits and unsafe/secret-bearing destination omission, plus desktop/phone selection that clears stale evidence and sends no second GET. These do not establish live linked-site or native Windows browser acceptance.

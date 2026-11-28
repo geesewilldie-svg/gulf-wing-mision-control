@@ -23,6 +23,9 @@ export function reaPageExport(page: ReaTargetPage) {
               level,
               text,
             })),
+            linkTargets: page.report.linkTargets?.map(
+              ({ url, label, relation }) => ({ url, label, relation }),
+            ),
             links: page.report.links,
             scripts: page.report.scripts,
             images: page.report.images,
