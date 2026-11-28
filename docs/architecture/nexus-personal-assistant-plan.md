@@ -594,3 +594,6 @@ Website target-review prerequisite — November 28, 2026: Connections now suppor
 
 
 Explicit target DNS observation — November 28, 2026: reviewed HTTPS targets now offer a separate bounded A/AAAA observation through the configured server resolver. All-answer conservative address checks, mixed/private withholding, partial-failure refusal, cancellation/admission and URL-bound UI snapshots preserve fail-closed behavior. No target HTTP/browser/REA request or execution grant is added; actual transport pinning and redirect/subresource controls remain required. See [DNS observation](../nexus-rea-target-dns.md).
+
+
+Pinned HTTPS target-header prerequisite — November 28, 2026: reviewed targets now offer one explicit anonymous HEAD after fresh all-answer public DNS checks. Fixed address lookup, original-host TLS/Host verification and actual peer agreement precede HTTP transmission; redirect classes/upgrades are refused, metadata is bounded/projected and no retry/body/browser/REA action is added. Cancellation preserves possible-send uncertainty. This is a one-request transport gate, not a browser/subresource or full site-inspection adapter. See [pinned header observation](../nexus-rea-target-https.md).

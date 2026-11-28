@@ -18,3 +18,6 @@ Validation covers canonical HTTPS/IDN/path display, rejected URL classes and siz
 
 
 A separate explicit **Check target DNS** action is now available after review. It observes both address families through the server resolver with conservative address checks and no target HTTP/browser/REA request. The original format-review action still does no DNS lookup. Public-only snapshots remain observations with execution unavailable; transport/redirect/browser enforcement is pending. See [target DNS contract](nexus-rea-target-dns.md).
+
+
+After a public-only DNS observation, the separate **Check target HTTPS headers** action can perform one freshly resolved, pinned, TLS-verified anonymous HEAD request. It refuses redirects and does not process a page body or start REA/browser inspection. See [HTTPS header contract](nexus-rea-target-https.md).

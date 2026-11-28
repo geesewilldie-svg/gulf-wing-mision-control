@@ -1,4 +1,5 @@
 "use client";
+import type { ReaTargetHttps } from "@/lib/rea-target-https";
 import type { ReaTargetDns } from "@/lib/rea-target-dns";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -10,14 +11,18 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     [result, setResult] = useState<Review | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [https, setHttps] = useState<ReaTargetHttps | null>(null);
   const [dns, setDns] = useState<ReaTargetDns | null>(null);
-  const [operation, setOperation] = useState<"review" | "dns">("review");
+  const [operation, setOperation] = useState<"review" | "dns" | "https">(
+    "review",
+  );
   const pending = useRef<AbortController | null>(null);
   function clear() {
     pending.current?.abort();
     pending.current = null;
     setResult(null);
     setDns(null);
+    setHttps(null);
     setBusy(false);
     setMessage("");
   }
@@ -35,6 +40,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setBusy(true);
     setOperation("review");
     setDns(null);
+    setHttps(null);
     setResult(null);
     setMessage("");
     try {
@@ -73,6 +79,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setBusy(true);
     setOperation("dns");
     setDns(null);
+    setHttps(null);
     setMessage("");
     try {
       const expected = reviewReaTarget(url);
@@ -105,6 +112,74 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
       if (!controller.signal.aborted) {
         setResult(null);
         setDns(null);
+        setHttps(null);
+        setMessage((error as Error).message);
+      }
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  async function checkHttps() {
+    if (!enabled || busy || !result || dns?.state !== "public-only") return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setOperation("https");
+    setHttps(null);
+    setMessage("");
+    try {
+      const expected = reviewReaTarget(url);
+      const response = await fetch("/api/sync/rea/target", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "check-rea-target-https",
+          url: result.url,
+        }),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok)
+        throw Error(data.error || "Target HTTPS check unavailable.");
+      if (
+        data.version !== 1 ||
+        data.executionReady !== false ||
+        data.url !== expected.url ||
+        data.origin !== expected.origin ||
+        data.hostname !== expected.hostname ||
+        typeof data.checkedAt !== "string" ||
+        typeof data.notice !== "string" ||
+        data.notice.length > 2000 ||
+        !(
+          data.status === null ||
+          (Number.isInteger(data.status) &&
+            data.status >= 200 &&
+            data.status <= 599)
+        ) ||
+        !(
+          data.contentType === null ||
+          (typeof data.contentType === "string" &&
+            data.contentType.length <= 200)
+        ) ||
+        !(
+          data.contentLength === null ||
+          (Number.isSafeInteger(data.contentLength) && data.contentLength >= 0)
+        ) ||
+        ![
+          "headers-observed",
+          "redirect-refused",
+          "blocked",
+          "unavailable",
+        ].includes(data.state)
+      )
+        throw Error("Target HTTPS response is unsupported.");
+      setHttps(data);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setResult(null);
+        setDns(null);
+        setHttps(null);
         setMessage((error as Error).message);
       }
     } finally {
@@ -179,9 +254,11 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
       )}
       {busy && (
         <p role="status">
-          {operation === "dns"
-            ? "Checking server DNS only…"
-            : "Reviewing address format locally…"}
+          {operation === "https"
+            ? "Checking one pinned HTTPS endpoint…"
+            : operation === "dns"
+              ? "Checking server DNS only…"
+              : "Reviewing address format locally…"}
         </p>
       )}
       {message && <p role="status">{message}</p>}
@@ -232,6 +309,48 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
                   ))}
                 </ul>
               )}
+            </section>
+          )}
+          {dns?.state === "public-only" && (
+            <>
+              <p>
+                The HTTPS check resolves DNS again, then sends one TLS-verified
+                HEAD request to a selected public address. It sends no cookies
+                or authorization and follows no redirects.
+              </p>
+              <div className="nexus-actions">
+                <button
+                  disabled={busy || !enabled}
+                  onClick={() => void checkHttps()}
+                >
+                  Check target HTTPS headers
+                </button>
+              </div>
+            </>
+          )}
+          {https && (
+            <section aria-label="REA target HTTPS observation">
+              <h4>
+                {https.state === "headers-observed"
+                  ? "HTTPS response headers observed"
+                  : https.state === "redirect-refused"
+                    ? "HTTPS redirect refused"
+                    : https.state === "blocked"
+                      ? "HTTPS target blocked"
+                      : "HTTPS observation unavailable"}
+              </h4>
+              <p>
+                Status: {https.status ?? "Unknown"} · Checked {https.checkedAt}
+              </p>
+              {https.contentType && (
+                <p style={{ overflowWrap: "anywhere" }}>
+                  Reported content type: {https.contentType}
+                </p>
+              )}
+              {https.contentLength !== null && (
+                <p>Declared response length: {https.contentLength} bytes</p>
+              )}
+              <p>{https.notice}</p>
             </section>
           )}
         </section>
