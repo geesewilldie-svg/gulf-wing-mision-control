@@ -32,6 +32,8 @@ export async function conversationPageSource(
     answer:
       pageObservation.state === "page-observed"
         ? `Observed ${pageObservation.bytes} bytes of untrusted source from ${pageObservation.url}. Source is shown as text below. No scripts, subresources, browser, REA or model were used.`
-        : "A complete bounded page observation was unavailable. The website may have received one GET; no redirect or retry was attempted.",
+        : pageObservation.failureStage === "dns"
+          ? "Fresh public-only DNS could not be accepted. No HTTPS request or offline browser inspection was started. No retry was attempted."
+          : "A complete bounded page observation was unavailable. The website may have received one GET; no redirect or retry was attempted.",
   };
 }

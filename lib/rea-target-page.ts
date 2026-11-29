@@ -1,5 +1,6 @@
 import type { PageSourceReport } from "./page-source-report";
 export type ReaTargetPage = {
+  failureStage?: "dns" | "https-or-source";
   runId?: string;
   sourceSha256?: string;
   receiptState?: "saved" | "pending";

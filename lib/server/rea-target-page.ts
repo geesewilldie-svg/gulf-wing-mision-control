@@ -41,6 +41,7 @@ export async function observeReaTargetPage(
     hostname: target.hostname,
     executionReady: false as const,
   };
+  let failureStage: "dns" | "https-or-source" = "dns";
   try {
     const dns = await read.dns(target.url, bounded);
     bounded.throwIfAborted();
@@ -55,6 +56,7 @@ export async function observeReaTargetPage(
       throw Error("Public DNS required");
     const chosen =
       dns.addresses.find((item) => item.family === 4) || dns.addresses[0];
+    failureStage = "https-or-source";
     const body = await read.get(target, chosen, bounded);
     bounded.throwIfAborted();
     const checkedAt = new Date().toISOString();
@@ -79,17 +81,22 @@ export async function observeReaTargetPage(
     if (signal.aborted)
       throw new SyncError(
         499,
-        "Page inspection cancelled; the site may already have received its GET.",
+        failureStage === "dns"
+          ? "Page inspection cancelled during DNS observation. No HTTPS request was started."
+          : "Page inspection cancelled; the site may already have received its GET.",
       );
     return {
       ...base,
       checkedAt: new Date().toISOString(),
       state: "unavailable",
+      failureStage,
       text: null,
       bytes: 0,
       mediaType: null,
       notice:
-        "A complete bounded page could not be accepted. The site may have received one GET. No redirect, retry or alternate address was attempted; no partial source was retained.",
+        failureStage === "dns"
+          ? "Fresh public-only DNS could not be accepted. No HTTPS request or offline browser inspection was started. No retry was attempted."
+          : "A complete bounded page could not be accepted. The site may have received one GET. No redirect, retry or alternate address was attempted; no partial source was retained.",
     };
   } finally {
     active--;

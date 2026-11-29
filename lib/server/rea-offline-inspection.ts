@@ -49,7 +49,9 @@ export async function inspectReaOfflineSource(
     )
       throw new SyncError(
         503,
-        "A complete fresh bounded source was not available. No offline browser inspection was started.",
+        page.failureStage === "dns"
+          ? "Fresh public-only DNS could not be accepted. No HTTPS request or offline browser inspection was started. No retry was attempted."
+          : "A complete fresh bounded source was not available. The site may have received one GET. No offline browser inspection was started or retried.",
       );
     const sourceSha256 = createHash("sha256")
       .update(page.text, "utf8")

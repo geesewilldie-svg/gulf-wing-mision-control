@@ -96,6 +96,22 @@ test("pipeline verifies before fresh GET, binds source to owned snapshot and inv
     ),
   ).rejects.toThrow("No offline browser");
   expect(unavailable.calls).toEqual(["preflight"]);
+  const dnsFailure = operations();
+  dnsFailure.run.page = async () =>
+    ({
+      ...pageData,
+      state: "unavailable",
+      text: null,
+      failureStage: "dns",
+    }) as any;
+  await expect(
+    inspectReaOfflineSource(
+      url,
+      new AbortController().signal,
+      dnsFailure.run as any,
+    ),
+  ).rejects.toThrow("No HTTPS request");
+  expect(dnsFailure.calls).not.toContain("browser");
   const wrong = operations();
   wrong.run.browser = async (_signal, callback) =>
     callback(
@@ -191,7 +207,8 @@ test("desktop/phone snapshot invocation stays explicit and clears after target e
   context,
 }, info) => {
   await fixtureRole(context);
-  let offline = 0;
+  let offline = 0,
+    refuseOffline = false;
   const snapshot = {
     version: 1,
     url,
@@ -239,6 +256,14 @@ test("desktop/phone snapshot invocation stays explicit and clears after target e
     if (body.action === "inspect-rea-target-page")
       return route.fulfill({ json: pageData });
     offline++;
+    if (refuseOffline)
+      return route.fulfill({
+        status: 503,
+        json: {
+          error:
+            "Fresh public-only DNS could not be accepted. No HTTPS request or offline browser inspection was started. No retry was attempted.",
+        },
+      });
     expect(body).toEqual({ action: "inspect-rea-offline-source", url });
     return route.fulfill({ json: { page: pageData, snapshot } });
   });
@@ -285,6 +310,22 @@ test("desktop/phone snapshot invocation stays explicit and clears after target e
   await fs.mkdir("artifacts/rea-offline-inspection", { recursive: true });
   await region.screenshot({
     path: `artifacts/rea-offline-inspection/${info.project.name}.png`,
+  });
+  refuseOffline = true;
+  await page
+    .getByRole("button", {
+      name: "Inspect offline snapshot with REA",
+      exact: true,
+    })
+    .click();
+  const failure = page
+    .getByRole("status")
+    .filter({ hasText: "No HTTPS request" });
+  await expect(failure).toBeVisible();
+  await expect(region).toHaveCount(0);
+  expect(offline).toBe(2);
+  await failure.screenshot({
+    path: `artifacts/rea-offline-inspection/${info.project.name}-dns-refusal.png`,
   });
   await input.fill("https://example.com/other");
   await expect(region).toHaveCount(0);

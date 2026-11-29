@@ -52,6 +52,8 @@ test("fresh DNS gates exactly one GET, sanitized failures withhold partial sourc
     }),
   });
   expect(refused.text).toBeNull();
+  expect(refused.failureStage).toBe("dns");
+  expect(refused.notice).toContain("No HTTPS request");
   expect(gets).toBe(2);
   const failed = await observeReaTargetPage(target.url, signal(), {
     ...read,
@@ -60,6 +62,8 @@ test("fresh DNS gates exactly one GET, sanitized failures withhold partial sourc
     },
   });
   expect(failed.state).toBe("unavailable");
+  expect(failed.failureStage).toBe("https-or-source");
+  expect(failed.notice).toContain("may have received");
   expect(JSON.stringify(failed)).not.toContain("private transport details");
   await expect(
     observeReaTargetPage("https://localhost/", signal(), read),
