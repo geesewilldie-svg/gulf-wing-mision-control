@@ -4,7 +4,11 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { defaultBriefSettings } from "../lib/daily-brief";
-import { buildMorning, morningDue } from "../lib/server/morning-brief";
+import {
+  buildMorning,
+  morningDue,
+  readMorning,
+} from "../lib/server/morning-brief";
 test("weekday scheduler catches up once and preserves a dated snapshot from real tasks", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "nexus-morning-"));
   const old = process.env.GW_SYNC_DATA_DIR;
@@ -42,6 +46,7 @@ test("weekday scheduler catches up once and preserves a dated snapshot from real
       date: "2026-11-10",
       late: false,
     });
+    expect(await readMorning(new Date("2026-11-09T12:00:00Z"))).toEqual(a);
   } finally {
     if (old === undefined) delete process.env.GW_SYNC_DATA_DIR;
     else process.env.GW_SYNC_DATA_DIR = old;

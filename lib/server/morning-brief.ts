@@ -1,3 +1,7 @@
+import {
+  readMorningSnapshot,
+  publishMorningSnapshot,
+} from "./morning-brief-snapshot";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
@@ -25,7 +29,7 @@ export function morningDue(s: BriefSettings, now: Date) {
   const p = localParts(now, s.timezone);
   return s.enabled && !["Sat", "Sun"].includes(p.weekday) && p.time >= "05:00";
 }
-export async function readMorning(): Promise<MorningBrief | null> {
+async function readLegacyMorning(): Promise<MorningBrief | null> {
   try {
     const value = JSON.parse(await fs.readFile(location(), "utf8"));
     if (
@@ -44,6 +48,16 @@ export async function readMorning(): Promise<MorningBrief | null> {
     );
   }
 }
+export async function readMorning(
+  now = new Date(),
+): Promise<MorningBrief | null> {
+  const settings = await loadBriefSettings(),
+    day = localParts(now, settings.timezone);
+  return (
+    (await readMorningSnapshot(day.date, settings.timezone)) ??
+    (await readLegacyMorning())
+  );
+}
 export async function buildMorning(
   now = new Date(),
 ): Promise<MorningBrief | null> {
@@ -52,9 +66,12 @@ export async function buildMorning(
     .then(async () => {
       const s = await loadBriefSettings();
       if (!morningDue(s, now)) return null;
-      const p = localParts(now, s.timezone),
-        old = await readMorning();
-      if (old?.date === p.date && old.timezone === s.timezone) return old;
+      const p = localParts(now, s.timezone);
+      const cached = await readMorningSnapshot(p.date, s.timezone);
+      if (cached) return cached;
+      const old = await readLegacyMorning();
+      if (old?.date === p.date && old.timezone === s.timezone)
+        return publishMorningSnapshot(old);
       const candidates: {
         title: string;
         due: string;
@@ -144,11 +161,12 @@ export async function buildMorning(
         text,
         sources,
       };
+      const selected = await publishMorningSnapshot(result);
       const target = location(),
         temp = target + "." + randomBytes(8).toString("hex") + ".tmp";
       await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
       try {
-        await fs.writeFile(temp, JSON.stringify(result), {
+        await fs.writeFile(temp, JSON.stringify(selected), {
           flag: "wx",
           mode: 0o600,
         });
@@ -156,7 +174,7 @@ export async function buildMorning(
       } finally {
         await fs.rm(temp, { force: true });
       }
-      return result;
+      return selected;
     });
   shared.nexusMorningQueue = work.catch(() => {});
   return work;

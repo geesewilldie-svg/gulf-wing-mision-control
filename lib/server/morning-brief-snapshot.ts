@@ -1,0 +1,145 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { briefFile } from "./brief-store";
+import { SyncError } from "./sync-store";
+import type { MorningBrief } from "./morning-brief";
+const directory = () =>
+  path.join(path.dirname(briefFile()), "morning-brief-snapshots");
+function filename(date: string, timezone: string) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    typeof timezone !== "string" ||
+    timezone.length > 100
+  )
+    throw Error("Unsupported brief identity");
+  return path.join(
+    directory(),
+    createHash("sha256")
+      .update(JSON.stringify([date, timezone]))
+      .digest("hex") + ".json",
+  );
+}
+function project(value: any, date: string, timezone: string): MorningBrief {
+  if (
+    value?.version !== 1 ||
+    value.date !== date ||
+    value.timezone !== timezone ||
+    typeof value.generatedAt !== "string" ||
+    value.generatedAt.length > 40 ||
+    !Number.isFinite(Date.parse(value.generatedAt)) ||
+    typeof value.late !== "boolean" ||
+    typeof value.text !== "string" ||
+    value.text.length > 250000 ||
+    !Array.isArray(value.sources) ||
+    value.sources.length > 100 ||
+    value.sources.some((s: unknown) => typeof s !== "string" || s.length > 500)
+  )
+    throw Error("Unsupported saved brief");
+  return {
+    version: 1,
+    date,
+    timezone,
+    generatedAt: value.generatedAt,
+    late: value.late,
+    text: value.text,
+    sources: value.sources,
+  };
+}
+export async function readMorningSnapshot(
+  date: string,
+  timezone: string,
+): Promise<MorningBrief | null> {
+  let handle;
+  try {
+    const dir = await fs.lstat(directory());
+    if (!dir.isDirectory() || dir.isSymbolicLink()) throw Error();
+    const file = filename(date, timezone),
+      before = await fs.lstat(/* turbopackIgnore: true */ file);
+    if (!before.isFile() || before.isSymbolicLink() || before.size > 300000)
+      throw Error();
+    handle = await fs.open(/* turbopackIgnore: true */ file, "r");
+    const opened = await handle.stat();
+    if (
+      opened.ino !== before.ino ||
+      opened.dev !== before.dev ||
+      opened.size !== before.size
+    )
+      throw Error();
+    const buffer = Buffer.alloc(before.size + 1),
+      read = await handle.read(buffer, 0, buffer.length, 0),
+      after = await handle.stat(),
+      current = await fs.lstat(/* turbopackIgnore: true */ file);
+    if (
+      read.bytesRead !== before.size ||
+      after.size !== before.size ||
+      after.mtimeMs !== before.mtimeMs ||
+      current.ino !== before.ino ||
+      current.dev !== before.dev ||
+      current.isSymbolicLink() ||
+      current.size !== before.size ||
+      current.mtimeMs !== before.mtimeMs
+    )
+      throw Error();
+    return project(
+      JSON.parse(buffer.subarray(0, read.bytesRead).toString("utf8")),
+      date,
+      timezone,
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw new SyncError(
+      503,
+      "The dated morning brief cannot be read. Existing snapshots were preserved.",
+    );
+  } finally {
+    await handle?.close().catch(() => {});
+  }
+}
+export async function publishMorningSnapshot(
+  value: MorningBrief,
+): Promise<MorningBrief> {
+  const result = project(value, value.date, value.timezone),
+    file = filename(value.date, value.timezone);
+  await fs.mkdir(directory(), { recursive: true, mode: 0o700 });
+  const stat = await fs.lstat(directory());
+  if (!stat.isDirectory() || stat.isSymbolicLink())
+    throw new SyncError(
+      503,
+      "The dated morning brief directory is unavailable.",
+    );
+  const bytes = Buffer.from(JSON.stringify(result));
+  if (bytes.length > 300000)
+    throw new SyncError(503, "The morning brief exceeds the snapshot limit.");
+  const temp = path.join(
+    directory(),
+    "pending-" + randomBytes(16).toString("hex") + ".tmp",
+  );
+  let handle;
+  try {
+    handle = await fs.open(/* turbopackIgnore: true */ temp, "wx", 0o600);
+    await handle.writeFile(bytes);
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    try {
+      await fs.link(/* turbopackIgnore: true */ temp, file);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+    const saved = await readMorningSnapshot(value.date, value.timezone);
+    if (!saved) throw Error();
+    return saved;
+  } catch (error) {
+    if (error instanceof SyncError) throw error;
+    throw new SyncError(
+      503,
+      "Morning brief publication could not be confirmed. Existing dated snapshots were preserved; no overwrite was attempted.",
+    );
+  } finally {
+    await handle?.close().catch(() => {});
+    await fs
+      .rm(/* turbopackIgnore: true */ temp, { force: true })
+      .catch(() => {});
+  }
+}
