@@ -1,4 +1,5 @@
 "use client";
+import ReaOfflineResult from "./rea-offline-result";
 import type { ReaOfflineInspection } from "@/lib/rea-offline-inspection";
 import PageObservationHistory from "./page-observation-history";
 import PageSourceReport from "./page-source-report";
@@ -594,27 +595,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
             </>
           )}
           {snapshot && (
-            <section aria-label="REA offline snapshot result">
-              <h4>Offline source snapshot inspected</h4>
-              <p>{snapshot.notice}</p>
-              <p>
-                Source checked {snapshot.sourceCheckedAt} · Completed{" "}
-                {snapshot.completedAt}
-              </p>
-              <p>
-                {snapshot.fragmentBytes} fragment bytes ·{" "}
-                {snapshot.truncated
-                  ? "Truncated snapshot"
-                  : "Within snapshot limits"}{" "}
-                · Capture: {snapshot.completeness}
-              </p>
-              <p style={{ overflowWrap: "anywhere" }}>
-                Evidence: {snapshot.evidenceId}
-              </p>
-              <p style={{ overflowWrap: "anywhere" }}>
-                Source SHA-256: {snapshot.sourceSha256}
-              </p>
-            </section>
+            <ReaOfflineResult snapshot={snapshot} enabled={enabled && !busy} />
           )}
           {https && (
             <section aria-label="REA target HTTPS observation">

@@ -1,4 +1,6 @@
 "use client";
+import ReaOfflineResult from "./rea-offline-result";
+import type { ReaOfflineInspection } from "@/lib/rea-offline-inspection";
 import PageObservationHistory from "./page-observation-history";
 import type { PageObservationHistory as PageHistory } from "@/lib/page-observation-history";
 import PageSourceReport from "./page-source-report";
@@ -46,6 +48,7 @@ const AssistantContext = createContext({
 });
 export const useNexusAssistant = () => useContext(AssistantContext);
 type Answer = {
+  offlineSnapshot?: ReaOfflineInspection;
   pageHistory?: PageHistory;
   pageObservation?: ReaTargetPage;
   localModels?: ModelCatalog;
@@ -458,6 +461,12 @@ export default function NexusAssistant({
               <article className="nexus-answer">
                 <h3>{answer.engine}</h3>
                 <p>{answer.answer}</p>
+                {answer.offlineSnapshot && (
+                  <ReaOfflineResult
+                    snapshot={answer.offlineSnapshot}
+                    enabled={!disabled && !busy}
+                  />
+                )}
                 {answer.pageObservation && (
                   <section aria-label="Conversation page-source observation">
                     <p style={{ overflowWrap: "anywhere" }}>

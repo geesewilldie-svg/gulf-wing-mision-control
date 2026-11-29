@@ -1,3 +1,5 @@
+import { offlineSourceIntent } from "@/lib/offline-source-intent";
+import { conversationOfflineSource } from "@/lib/server/conversation-offline-source";
 import { pageHistoryIntent } from "@/lib/page-history-intent";
 import { conversationPageHistory } from "@/lib/server/conversation-page-history";
 import { pageSourceIntent } from "@/lib/page-source-intent";
@@ -213,6 +215,17 @@ export async function POST(request: Request) {
           data.resetHistory === true,
       });
     };
+    const offlineCommand = offlineSourceIntent(body.query);
+    if (offlineCommand) {
+      if (!["auto", "local"].includes(body.mode as string))
+        throw new SyncError(
+          403,
+          "Offline source inspection requires Auto or Local mode.",
+        );
+      return reply(
+        await conversationOfflineSource(offlineCommand, request.signal),
+      );
+    }
     const pageHistoryCommand = pageHistoryIntent(body.query);
     if (pageHistoryCommand) {
       if (!["auto", "local"].includes(body.mode as string))

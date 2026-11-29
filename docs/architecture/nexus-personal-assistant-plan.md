@@ -629,3 +629,5 @@ Offline snapshot integration: the internal owned-browser helper now serves sanit
 REA run lifecycle: after integrity gates, pinned processes now use temporary work/home/cache/config/data/temp directories and minimal environment. Confirmed child closure and directory removal are required before success; uncertainty preserves files and withholds success. This is not an OS sandbox. See `../nexus-rea-run-workspace.md`.
 
 Owner-facing offline REA source inspection now composes pinned catalog preflight, fresh bounded GET, source-bound inert local browser capture and accepted process/workspace/browser cleanup. General live browser execution stays unavailable. See `../nexus-rea-offline-inspection.md`. Whole-architecture estimate is approximately 60%, with remaining scope described in `../nexus-completion-estimate.md`.
+
+Offline REA conversation continuity: “Inspect offline snapshot https://…” now invokes the same URL-only guarded pipeline in Auto/Local mode. Connections/conversation share an explicit projected metadata-only download with no tool rerun or source-body inclusion. See `../nexus-rea-offline-inspection.md`.
