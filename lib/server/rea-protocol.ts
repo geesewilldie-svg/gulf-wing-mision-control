@@ -1,3 +1,4 @@
+import { withReaRunWorkspace } from "./rea-run-workspace";
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -385,35 +386,25 @@ export async function inspectReaProtocol(
         throw Error("Pinned protocol files changed");
     }
     signal.throwIfAborted();
-    const environment: NodeJS.ProcessEnv = {
-      NODE_ENV: "production",
-      ...Object.fromEntries(
-        Object.entries(process.env).filter(([name]) =>
-          [
-            "PATH",
-            "SystemRoot",
-            "WINDIR",
-            "TEMP",
-            "TMP",
-            "LANG",
-            "LC_ALL",
-            "HOME",
-            "USERPROFILE",
-          ].includes(name),
-        ),
-      ),
-    };
-    environment.REA_MCP_TOOL_FAMILIES = "browser";
-    const child = spawn(
-      process.execPath,
-      [path.join(pkg, "scripts", "rea.mjs"), "mcp"],
-      { cwd: target, env: environment, stdio: "pipe", windowsHide: true },
-    );
-    launched = true;
-    child.once("close", () => {
-      running = false;
+    const result = await withReaRunWorkspace(async (workspace, track) => {
+      signal.throwIfAborted();
+      const child = spawn(
+        process.execPath,
+        [path.join(pkg, "scripts", "rea.mjs"), "mcp"],
+        {
+          cwd: workspace.cwd,
+          env: workspace.env,
+          stdio: "pipe",
+          windowsHide: true,
+        },
+      );
+      track(child);
+      launched = true;
+      child.once("close", () => {
+        running = false;
+      });
+      return await reaCatalogExchange(child, signal, inspection);
     });
-    const result = await reaCatalogExchange(child, signal, inspection);
     return {
       ...result,
       checkedAt: new Date().toISOString(),

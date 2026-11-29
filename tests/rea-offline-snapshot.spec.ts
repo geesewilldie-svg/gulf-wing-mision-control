@@ -1,7 +1,6 @@
+import { withReaRunWorkspace } from "../lib/server/rea-run-workspace";
 import { test, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
-import fs from "node:fs/promises";
-import os from "node:os";
 import path from "node:path";
 import { withOwnedReaBrowser } from "../lib/server/owned-rea-browser";
 import { reaCatalogExchange } from "../lib/server/rea-protocol";
@@ -45,40 +44,26 @@ test("real pinned REA inspects sanitized source only in a disposable offline tar
     !node || !pkg,
     "Explicit isolated compatible REA fixtures required.",
   );
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "rea-snapshot-test-"));
-  try {
-    const result = await withOwnedReaBrowser(
-      new AbortController().signal,
-      async (fixture, signal) => {
+  const result = await withOwnedReaBrowser(
+    new AbortController().signal,
+    async (fixture, signal) =>
+      withReaRunWorkspace(async (workspace, track) => {
         const child = spawn(
           node!,
           [path.join(pkg!, "scripts", "rea.mjs"), "mcp"],
-          {
-            cwd: dir,
-            env: {
-              NODE_ENV: "test",
-              PATH: process.env.PATH,
-              HOME: dir,
-              USERPROFILE: dir,
-              TMPDIR: dir,
-              REA_MCP_TOOL_FAMILIES: "browser",
-            },
-            stdio: "pipe",
-          },
+          { cwd: workspace.cwd, env: workspace.env, stdio: "pipe" },
         );
+        track(child);
         const result = await reaCatalogExchange(child, signal, fixture);
         expect(child.exitCode).toBe(0);
         return { ...result, snapshot: fixture.snapshot };
-      },
-      {
-        sourceSnapshot: { source, mediaType: "text/html" },
-        executable: "/usr/bin/chromium",
-        testNoSandbox: true,
-      },
-    );
-    expect(result.inspection?.evidenceSha256).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.snapshot?.truncated).toBe(false);
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
+      }),
+    {
+      sourceSnapshot: { source, mediaType: "text/html" },
+      executable: "/usr/bin/chromium",
+      testNoSandbox: true,
+    },
+  );
+  expect(result.inspection?.evidenceSha256).toMatch(/^[a-f0-9]{64}$/);
+  expect(result.snapshot?.truncated).toBe(false);
 });

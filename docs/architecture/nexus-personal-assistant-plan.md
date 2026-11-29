@@ -625,3 +625,5 @@ REA failure semantics now track inspection dispatch attempts. Post-dispatch erro
 Offline REA source-snapshot prerequisite: an internal bounded inert renderer preserves basic source-text structure while omitting attributes, active content and resources. It is not yet connected to the owned browser or exposed as an inspection action. See `../nexus-rea-source-snapshot.md`.
 
 Offline snapshot integration: the internal owned-browser helper now serves sanitized captured source under strict CSP/request gating with distinct offline identity and source/fragment fingerprints. Real pinned REA fixture acceptance is separate from owner-facing orchestration, artifact lifecycle and live-site navigation. See `../nexus-rea-source-snapshot.md`.
+
+REA run lifecycle: after integrity gates, pinned processes now use temporary work/home/cache/config/data/temp directories and minimal environment. Confirmed child closure and directory removal are required before success; uncertainty preserves files and withholds success. This is not an OS sandbox. See `../nexus-rea-run-workspace.md`.
