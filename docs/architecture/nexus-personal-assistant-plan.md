@@ -615,3 +615,5 @@ Completed bounded page observations now retain create-only target/time/size/sour
 Saved-page metadata continuity: Auto/Local conversation now accepts “Show saved page observations”; Connections and conversation offer an explicit metadata-only JSON snapshot export with no new site/history request. See `../nexus-page-observation-history.md`.
 
 Page-source continuity: Connections can compare a complete current fingerprint with the latest strictly earlier exact-URL record in explicitly loaded history, excluding itself and refusing ambiguous timestamps. This is a local source-string comparison, not a new website request or rendered-site verification. See `../nexus-page-observation-history.md`.
+
+Owned-browser boundary continuation: the fixed REA fixture now attaches request-stage interception before navigation, allowing one exact fixture GET document and refusing other/repeated/subresource requests. The fixture retains strict CSP because pinned REA Debugger setup is incompatible with global Emulation script disabling. This is not a caller-site/browser-wide network gate. See `../nexus-rea-browser-request-gate.md`.

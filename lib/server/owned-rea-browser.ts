@@ -1,3 +1,4 @@
+import { ownedFixtureRequestGate } from "./rea-browser-request-gate";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
@@ -122,7 +123,12 @@ export async function withOwnedReaBrowser<T>(
     ws: WebSocket | undefined,
     cleanupConfirmed = true,
     browserError = false;
-  let rpc: ((method: string, params?: unknown) => Promise<any>) | undefined;
+  let rpc:
+    | ((method: string, params?: unknown, sessionId?: string) => Promise<any>)
+    | undefined;
+  let gatedSession: string | undefined;
+  let allowRequest: ReturnType<typeof ownedFixtureRequestGate> | undefined;
+  let gateFailed = false;
   const abort = () => {
     try {
       ws?.close();
@@ -261,8 +267,33 @@ export async function withOwnedReaBrowser<T>(
     ws.addEventListener("message", (event) => {
       if (typeof event.data !== "string" || event.data.length > 64000) return;
       try {
-        const message = JSON.parse(event.data),
-          entry = pending.get(message.id);
+        const message = JSON.parse(event.data);
+        if (message.method === "Fetch.requestPaused") {
+          const params = message.params;
+          if (
+            message.sessionId !== gatedSession ||
+            typeof params?.requestId !== "string" ||
+            !rpc ||
+            !allowRequest
+          ) {
+            gateFailed = true;
+            browser?.kill();
+            return;
+          }
+          const allowed = allowRequest(params);
+          void rpc(
+            allowed ? "Fetch.continueRequest" : "Fetch.failRequest",
+            allowed
+              ? { requestId: params.requestId }
+              : { requestId: params.requestId, errorReason: "BlockedByClient" },
+            gatedSession,
+          ).catch(() => {
+            gateFailed = true;
+            browser?.kill();
+          });
+          return;
+        }
+        const entry = pending.get(message.id);
         if (!entry) return;
         clearTimeout(entry.timer);
         pending.delete(message.id);
@@ -278,7 +309,7 @@ export async function withOwnedReaBrowser<T>(
       }
       pending.clear();
     });
-    rpc = (method, params = {}) =>
+    rpc = (method, params = {}, sessionId) =>
       new Promise((resolve, reject) => {
         const id = ++nextId;
         const timer = setTimeout(() => {
@@ -287,16 +318,45 @@ export async function withOwnedReaBrowser<T>(
         }, 3000);
         pending.set(id, { resolve, reject, timer });
         try {
-          ws!.send(JSON.stringify({ id, method, params }));
+          ws!.send(
+            JSON.stringify({
+              id,
+              method,
+              params,
+              ...(sessionId ? { sessionId } : {}),
+            }),
+          );
         } catch (error) {
           clearTimeout(timer);
           pending.delete(id);
           reject(error);
         }
       });
-    const target = await rpc("Target.createTarget", { url });
+    const target = await rpc("Target.createTarget", { url: "about:blank" });
     if (!/^[a-f0-9]{32}$/i.test(target?.targetId || ""))
       throw Error("Invalid owned target");
+    const attached = await rpc("Target.attachToTarget", {
+      targetId: target.targetId,
+      flatten: true,
+    });
+    if (typeof attached?.sessionId !== "string" || !attached.sessionId)
+      throw Error("Missing owned session");
+    gatedSession = attached.sessionId;
+    allowRequest = ownedFixtureRequestGate(url);
+    await rpc("Page.enable", {}, gatedSession);
+    await rpc("Network.enable", {}, gatedSession);
+    await rpc("Network.setBypassServiceWorker", { bypass: true }, gatedSession);
+    await rpc(
+      "Network.setCacheDisabled",
+      { cacheDisabled: true },
+      gatedSession,
+    );
+    await rpc(
+      "Fetch.enable",
+      { patterns: [{ urlPattern: "*", requestStage: "Request" }] },
+      gatedSession,
+    );
+    await rpc("Page.navigate", { url }, gatedSession);
     bounded.throwIfAborted();
     for (let i = 0; i < 40; i++) {
       bounded.throwIfAborted();
@@ -319,6 +379,7 @@ export async function withOwnedReaBrowser<T>(
       bounded,
     );
     bounded.throwIfAborted();
+    if (gateFailed) throw Error("Owned request gate failed");
     return result;
   } catch (error) {
     if (error instanceof SyncError) throw error;
