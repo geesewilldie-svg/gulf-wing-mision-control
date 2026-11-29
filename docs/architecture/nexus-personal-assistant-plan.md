@@ -623,3 +623,5 @@ Owned-browser gate acceptance now isolates real fetch/image attempts from fixtur
 REA failure semantics now track inspection dispatch attempts. Post-dispatch errors/cancellation/unclean exit preserve possible execution and no-retry uncertainty instead of claiming no browser tool was called; evidence/cleanup success gates remain unchanged. See `../nexus-rea-protocol.md`.
 
 Offline REA source-snapshot prerequisite: an internal bounded inert renderer preserves basic source-text structure while omitting attributes, active content and resources. It is not yet connected to the owned browser or exposed as an inspection action. See `../nexus-rea-source-snapshot.md`.
+
+Offline snapshot integration: the internal owned-browser helper now serves sanitized captured source under strict CSP/request gating with distinct offline identity and source/fragment fingerprints. Real pinned REA fixture acceptance is separate from owner-facing orchestration, artifact lifecycle and live-site navigation. See `../nexus-rea-source-snapshot.md`.

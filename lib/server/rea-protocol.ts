@@ -17,6 +17,12 @@ const permitted = [
   "compare_web_captures",
 ];
 export type OwnedReaInspection = {
+  snapshot?: {
+    sourceSha256: string;
+    fragmentSha256: string;
+    bytes: number;
+    truncated: boolean;
+  };
   endpoint: string;
   targetId: string;
   url: string;

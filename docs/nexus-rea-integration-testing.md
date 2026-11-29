@@ -17,3 +17,5 @@ All four real process/browser checks passed, then the strict integration runner 
 The larger REA regression suite can use the same fixture variables with the normal project test command. It includes prerequisite/unsupported-host guards, conversation dispatch, evidence mismatch, cancellation/cleanup, saved receipt preservation, export and shared interface spacing. The production application continues to use its own host runtime and setup checks; this gate supplies no compatibility bypass.
 
 The full related suite then passed all 64 desktop/phone checks with zero skips using the compatible fixture. The isolated integration gate's four real checks are a subset of this coverage, not four additional unique tests.
+
+Offline snapshot acceptance extension: the strict runner now additionally selects the real sanitized-source snapshot inspection in both projects. It requires exactly six clean results (catalog, fixed owned browser and offline snapshot for desktop/mobile), with zero skips/flaky results. The snapshot process uses disposable work/home/temp paths. Earlier four-result records remain historical evidence of the narrower gate.

@@ -1,10 +1,11 @@
+import { reaSourceSnapshot } from "./rea-source-snapshot";
 import { ownedFixtureRequestGate } from "./rea-browser-request-gate";
 import fs from "node:fs/promises";
 import path from "node:path";
 import os from "node:os";
 import http from "node:http";
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
 import { SyncError } from "./sync-store";
 import type { OwnedReaInspection } from "./rea-protocol";
 export class OwnedBrowserCleanupError extends SyncError {
@@ -16,6 +17,7 @@ export class OwnedBrowserCleanupError extends SyncError {
   }
 }
 export type OwnedBrowserFixtureOptions = {
+  sourceSnapshot?: { source: string; mediaType: "text/html" | "text/plain" };
   executable?: string;
   testNoSandbox?: boolean;
   testWithoutFixtureCsp?: boolean;
@@ -97,11 +99,26 @@ export async function withOwnedReaBrowser<T>(
 ) {
   const bounded = AbortSignal.any([signal, AbortSignal.timeout(30000)]);
   bounded.throwIfAborted();
+  if (options.sourceSnapshot && options.testWithoutFixtureCsp)
+    throw new SyncError(
+      400,
+      "Source snapshots require the strict fixture CSP.",
+    );
+  const snapshot = options.sourceSnapshot
+    ? reaSourceSnapshot(
+        options.sourceSnapshot.source,
+        options.sourceSnapshot.mediaType,
+      )
+    : null;
   const executable = options.executable || (await browserExecutable());
   const profile = await fs.mkdtemp(path.join(os.tmpdir(), "nexus-rea-owned-"));
   const nonce = randomBytes(16).toString("hex"),
-    title = "Nexus REA self-test " + nonce,
-    urlPath = "/nexus-rea-self-test/" + nonce;
+    title =
+      (snapshot ? "Nexus REA offline snapshot " : "Nexus REA self-test ") +
+      nonce,
+    urlPath =
+      (snapshot ? "/nexus-rea-source-snapshot/" : "/nexus-rea-self-test/") +
+      nonce;
   const server = http.createServer((request, response) => {
     if (request.method !== "GET" || request.url !== urlPath) {
       response.writeHead(404);
@@ -120,7 +137,12 @@ export async function withOwnedReaBrowser<T>(
         title +
         "</title></head><body><h1>" +
         title +
-        "</h1><p>Owned loopback-only Nexus inspection fixture.</p></body></html>",
+        "</h1>" +
+        (snapshot
+          ? "<p>Offline inert source snapshot; not a live website.</p>" +
+            snapshot.html
+          : "<p>Owned loopback-only Nexus inspection fixture.</p>") +
+        "</body></html>",
     );
   });
   let browser: ChildProcess | undefined,
@@ -380,6 +402,20 @@ export async function withOwnedReaBrowser<T>(
         url,
         origin,
         title,
+        ...(snapshot && options.sourceSnapshot
+          ? {
+              snapshot: {
+                sourceSha256: createHash("sha256")
+                  .update(options.sourceSnapshot.source, "utf8")
+                  .digest("hex"),
+                fragmentSha256: createHash("sha256")
+                  .update(snapshot.html, "utf8")
+                  .digest("hex"),
+                bytes: snapshot.bytes,
+                truncated: snapshot.truncated,
+              },
+            }
+          : {}),
       },
       bounded,
     );

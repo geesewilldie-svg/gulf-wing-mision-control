@@ -915,3 +915,10 @@ Validation: production build, TypeScript and all 30 selected desktop/phone uncer
 Added an internal allowlisted renderer for future offline REA source inspection. It preserves basic source-text structure while removing all attributes, links/actions, active/embedded/form/media content and resource loading. Input/output/node/depth bounds and reserved closing tags produce explicitly truncated, balanced fragments. This is lossy source structure, not the original rendered page or a public-site browser grant; it is not yet connected to a UI/API/owned-browser action.
 
 Validation: TypeScript and all 14 selected desktop/phone snapshot/parser checks passed. Tests cover malicious structures, escaping, byte/node/depth caps and balanced output, plus actual Chromium no-request/no-script/resource/form/frame behavior. No application/runtime UI changed, so no laptop update is needed for this prerequisite. Full REA snapshot and native Windows acceptance remain separate. See `docs/nexus-rea-source-snapshot.md`.
+
+
+### Internal offline snapshot REA acceptance — November 29, 2026
+
+The owned-browser helper now supports already-captured source through the inert renderer, strict CSP, pre-navigation gate and distinct offline title/path. Source/fragment fingerprints, fragment size and truncation are bound to the internal fixture context; no live site is opened by this helper. Snapshot mode rejects the internal CSP-omission option. This remains internal: owner-facing target orchestration/artifact lifecycle is not yet exposed, and normal self-tests retain their fixed fixture.
+
+Validation: production build, TypeScript and all 28 selected desktop/phone snapshot/renderer/gate/owned-browser checks passed with real pinned REA. Synthetic source was inspected in disposable work/home/temp paths; content/CSP/listener-cleanup checks passed. The strict integration runner was expanded to require six real catalog/fixed-browser/offline-snapshot results and passed all six with no skips/flaky outcomes. No owner UI workflow changed. Native Windows, owner-content lifecycle and live arbitrary-site browser acceptance remain separate. See `docs/nexus-rea-source-snapshot.md`.
