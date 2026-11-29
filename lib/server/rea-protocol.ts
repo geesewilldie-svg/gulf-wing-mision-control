@@ -87,6 +87,12 @@ export function reaCatalogExchange(
   }>((resolve, reject) => {
     const decoder = new StringDecoder("utf8");
     let failure: string | null = null;
+    let inspectionAttempted = false;
+    const describeFailure = (message: string) =>
+      inspectionAttempted
+        ? message.replace(/\s*No browser tool was called\./g, "") +
+          " A browser inspection request was attempted; tool execution may have occurred. No retry was attempted."
+        : message;
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
     let buffer = "",
@@ -101,7 +107,7 @@ export function reaCatalogExchange(
       ended = false;
     const fail = (message: string) => {
       if (ended || failure) return;
-      failure = message;
+      failure = describeFailure(message);
       clearTimeout(timer);
       signal.removeEventListener("abort", abort);
       child.stdin.destroy();
@@ -113,7 +119,7 @@ export function reaCatalogExchange(
         reject(
           new SyncError(
             503,
-            message +
+            failure +
               " Process cleanup could not be confirmed; no readiness was recorded.",
           ),
         );
@@ -197,6 +203,7 @@ export function reaCatalogExchange(
             result = { serverVersion: reaTarget.version, tools: found };
             stage = 2;
             if (inspection) {
+              inspectionAttempted = true;
               send({
                 jsonrpc: "2.0",
                 id: 3,
@@ -249,7 +256,9 @@ export function reaCatalogExchange(
         reject(
           new SyncError(
             503,
-            "REA protocol process did not close cleanly. No browser tool was called.",
+            describeFailure(
+              "REA protocol process did not close cleanly. No browser tool was called.",
+            ),
           ),
         );
     });

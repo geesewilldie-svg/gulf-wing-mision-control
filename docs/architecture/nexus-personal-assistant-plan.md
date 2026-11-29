@@ -619,3 +619,5 @@ Page-source continuity: Connections can compare a complete current fingerprint w
 Owned-browser boundary continuation: the fixed REA fixture now attaches request-stage interception before navigation, allowing one exact fixture GET document and refusing other/repeated/subresource requests. The fixture retains strict CSP because pinned REA Debugger setup is incompatible with global Emulation script disabling. This is not a caller-site/browser-wide network gate. See `../nexus-rea-browser-request-gate.md`.
 
 Owned-browser gate acceptance now isolates real fetch/image attempts from fixture CSP using an internal CSP-free test fixture. Gate decision evidence and zero HTTP at an owned receiver verify subresource refusal for the current session; production CSP and caller-site readiness remain unchanged. See `../nexus-rea-browser-request-gate.md`.
+
+REA failure semantics now track inspection dispatch attempts. Post-dispatch errors/cancellation/unclean exit preserve possible execution and no-retry uncertainty instead of claiming no browser tool was called; evidence/cleanup success gates remain unchanged. See `../nexus-rea-protocol.md`.

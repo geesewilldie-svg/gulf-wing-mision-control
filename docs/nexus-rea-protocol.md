@@ -33,3 +33,7 @@ The same initialize/catalog-only adapter is now available through the explicit A
 
 
 Repeatable real-process acceptance now uses `npm run test:rea:integration`, which requires explicit verified compatible fixtures and fails instead of silently skipping missing integration coverage. The November 28 Linux run passed actual pinned protocol and owned-browser scenarios. See [integration gate](nexus-rea-integration-testing.md); native Windows acceptance remains separate.
+
+## Failure uncertainty after inspection dispatch
+
+The bounded exchange records when it attempts to send the single owned inspection request. From that point, rejected/unsupported output, input/output errors, cancellation, timeout or unclean process exit report that tool execution may have occurred and that no retry was attempted. They must not claim “No browser tool was called.” Dispatch attempt does not prove execution or successful evidence; accepted result and cleanup checks remain mandatory. Before dispatch, no-tool claims remain valid. Raw tool error payloads are not included in failure messages, and owned-process termination/cleanup rules are unchanged.

@@ -901,3 +901,10 @@ Validation: production build, TypeScript and all 18 selected desktop/phone reque
 Strengthened owned-browser acceptance with actual fetch and Image requests plus the existing second navigation against an owned HTTP receiver. An internal test-only CSP-free fixture separates gate refusal from CSP refusal, and a read-only decision observer verifies XHR/Image denial. Production retains strict CSP and fixed-target authority; neither test option is exposed through HTTP.
 
 Validation: production build, TypeScript and all 18 desktop/phone gate/owned-browser checks passed with compatible real pinned REA fixtures and no skips. Real fetch/image/navigation attempts were refused and the receiver observed zero HTTP requests. No UI or operator workflow changed; native Windows and all-target/worker/browser-wide network enforcement remain separate. See `docs/nexus-rea-browser-request-gate.md`.
+
+
+### Truthful post-dispatch REA failures — November 29, 2026
+
+The bounded protocol exchange now tracks the attempted single inspection dispatch. Every later failure path—including rejected output, cancellation, IO/timeout and unclean exit—preserves possible tool execution and explicitly states that no retry occurred. It no longer falsely claims that no browser tool was called after dispatch. Before-dispatch behavior, sanitized diagnostics and evidence/cleanup success gates are preserved.
+
+Validation: production build, TypeScript and all 30 selected desktop/phone uncertainty/protocol/owned-browser checks passed with real pinned catalog and browser fixtures and no skips. New synthetic-process tests cover rejected tool output, unclean exit and cancellation after dispatch, one attempted invocation, process closure and exclusion of raw fixture errors. No UI layout or browser authority changed; native Windows acceptance remains separate. See `docs/nexus-rea-protocol.md`.
