@@ -2,8 +2,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReaOfflineHistory as History } from "@/lib/rea-offline-inspection";
 import ReaOfflineResult from "./rea-offline-result";
-export default function ReaOfflineHistory({ enabled }: { enabled: boolean }) {
-  const [data, setData] = useState<History | null>(null),
+export default function ReaOfflineHistory({
+  enabled,
+  initialResult,
+}: {
+  enabled: boolean;
+  initialResult?: History;
+}) {
+  const [data, setData] = useState<History | null>(initialResult || null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);

@@ -1,4 +1,6 @@
 "use client";
+import ReaOfflineHistory from "./rea-offline-history";
+import type { ReaOfflineHistory as OfflineHistory } from "@/lib/rea-offline-inspection";
 import ReaOfflineResult from "./rea-offline-result";
 import type { ReaOfflineInspection } from "@/lib/rea-offline-inspection";
 import PageObservationHistory from "./page-observation-history";
@@ -48,6 +50,7 @@ const AssistantContext = createContext({
 });
 export const useNexusAssistant = () => useContext(AssistantContext);
 type Answer = {
+  offlineHistory?: OfflineHistory;
   offlineSnapshot?: ReaOfflineInspection;
   pageHistory?: PageHistory;
   pageObservation?: ReaTargetPage;
@@ -461,6 +464,13 @@ export default function NexusAssistant({
               <article className="nexus-answer">
                 <h3>{answer.engine}</h3>
                 <p>{answer.answer}</p>
+                {answer.offlineHistory && (
+                  <ReaOfflineHistory
+                    key={answer.offlineHistory.readAt}
+                    enabled={!disabled}
+                    initialResult={answer.offlineHistory}
+                  />
+                )}
                 {answer.offlineSnapshot && (
                   <ReaOfflineResult
                     snapshot={answer.offlineSnapshot}

@@ -1,3 +1,5 @@
+import { offlineHistoryIntent } from "@/lib/offline-history-intent";
+import { conversationOfflineHistory } from "@/lib/server/conversation-offline-history";
 import { offlineSourceIntent } from "@/lib/offline-source-intent";
 import { conversationOfflineSource } from "@/lib/server/conversation-offline-source";
 import { pageHistoryIntent } from "@/lib/page-history-intent";
@@ -215,6 +217,17 @@ export async function POST(request: Request) {
           data.resetHistory === true,
       });
     };
+    const offlineHistoryCommand = offlineHistoryIntent(body.query);
+    if (offlineHistoryCommand) {
+      if (!["auto", "local"].includes(body.mode as string))
+        throw new SyncError(
+          403,
+          "Offline REA history requires Auto or Local mode.",
+        );
+      return reply(
+        await conversationOfflineHistory(offlineHistoryCommand, request.signal),
+      );
+    }
     const offlineCommand = offlineSourceIntent(body.query);
     if (offlineCommand) {
       if (!["auto", "local"].includes(body.mode as string))
