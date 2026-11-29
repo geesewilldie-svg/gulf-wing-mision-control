@@ -908,3 +908,10 @@ Validation: production build, TypeScript and all 18 desktop/phone gate/owned-bro
 The bounded protocol exchange now tracks the attempted single inspection dispatch. Every later failure path—including rejected output, cancellation, IO/timeout and unclean exit—preserves possible tool execution and explicitly states that no retry occurred. It no longer falsely claims that no browser tool was called after dispatch. Before-dispatch behavior, sanitized diagnostics and evidence/cleanup success gates are preserved.
 
 Validation: production build, TypeScript and all 30 selected desktop/phone uncertainty/protocol/owned-browser checks passed with real pinned catalog and browser fixtures and no skips. New synthetic-process tests cover rejected tool output, unclean exit and cancellation after dispatch, one attempted invocation, process closure and exclusion of raw fixture errors. No UI layout or browser authority changed; native Windows acceptance remains separate. See `docs/nexus-rea-protocol.md`.
+
+
+### Inert source-snapshot renderer prerequisite — November 29, 2026
+
+Added an internal allowlisted renderer for future offline REA source inspection. It preserves basic source-text structure while removing all attributes, links/actions, active/embedded/form/media content and resource loading. Input/output/node/depth bounds and reserved closing tags produce explicitly truncated, balanced fragments. This is lossy source structure, not the original rendered page or a public-site browser grant; it is not yet connected to a UI/API/owned-browser action.
+
+Validation: TypeScript and all 14 selected desktop/phone snapshot/parser checks passed. Tests cover malicious structures, escaping, byte/node/depth caps and balanced output, plus actual Chromium no-request/no-script/resource/form/frame behavior. No application/runtime UI changed, so no laptop update is needed for this prerequisite. Full REA snapshot and native Windows acceptance remain separate. See `docs/nexus-rea-source-snapshot.md`.
