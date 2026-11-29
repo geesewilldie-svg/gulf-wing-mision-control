@@ -1,12 +1,15 @@
 "use client";
+import { pageHistoryExport } from "@/lib/page-history-export";
 import { useEffect, useRef, useState } from "react";
 import type { PageObservationHistory as History } from "@/lib/page-observation-history";
 export default function PageObservationHistory({
   enabled,
+  initialResult,
 }: {
   enabled: boolean;
+  initialResult?: History;
 }) {
-  const [data, setData] = useState<History | null>(null),
+  const [data, setData] = useState<History | null>(initialResult || null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const pending = useRef<AbortController | null>(null);
@@ -19,6 +22,30 @@ export default function PageObservationHistory({
     }
   }, [enabled]);
   useEffect(() => () => pending.current?.abort(), []);
+  function download() {
+    if (!enabled || busy || !data) return;
+    let objectUrl: string | undefined;
+    try {
+      objectUrl = URL.createObjectURL(
+        new Blob([JSON.stringify(pageHistoryExport(data), null, 2)], {
+          type: "application/json",
+        }),
+      );
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "nexus-page-observation-history.json";
+      link.click();
+    } catch {
+      setError(
+        "The browser could not prepare the history download. Displayed metadata remains available.",
+      );
+    } finally {
+      if (objectUrl) {
+        const created = objectUrl;
+        setTimeout(() => URL.revokeObjectURL(created), 1000);
+      }
+    }
+  }
   async function read() {
     if (!enabled || busy) return;
     const controller = new AbortController();
@@ -56,6 +83,11 @@ export default function PageObservationHistory({
             ? "Reading saved observations…"
             : "Show saved page observations"}
         </button>
+        {data && (
+          <button disabled={!enabled || busy} onClick={download}>
+            Download page history metadata
+          </button>
+        )}
       </div>
       {error && <p role="status">{error}</p>}
       {data && (

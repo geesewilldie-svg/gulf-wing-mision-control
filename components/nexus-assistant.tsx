@@ -1,4 +1,6 @@
 "use client";
+import PageObservationHistory from "./page-observation-history";
+import type { PageObservationHistory as PageHistory } from "@/lib/page-observation-history";
 import PageSourceReport from "./page-source-report";
 import type { ReaTargetPage } from "@/lib/rea-target-page";
 import ReaReadiness from "./rea-readiness";
@@ -44,6 +46,7 @@ const AssistantContext = createContext({
 });
 export const useNexusAssistant = () => useContext(AssistantContext);
 type Answer = {
+  pageHistory?: PageHistory;
   pageObservation?: ReaTargetPage;
   localModels?: ModelCatalog;
   localModelCheck?: ModelCheck;
@@ -514,6 +517,13 @@ export default function NexusAssistant({
                     initialResult={answer.reaPrerequisites}
                     initialProtocol={answer.reaProtocol}
                     initialBrowserTest={answer.reaBrowserTest}
+                  />
+                )}
+                {answer.pageHistory && (
+                  <PageObservationHistory
+                    key={answer.pageHistory.readAt}
+                    enabled={!disabled}
+                    initialResult={answer.pageHistory}
                   />
                 )}
                 {answer.reaHistory && (

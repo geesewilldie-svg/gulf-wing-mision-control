@@ -9,3 +9,9 @@ Connections → Models and tools → Website inspection target review offers **S
 The current page result and JSON export include optional run/hash/save-state metadata. Older results without those fields remain supported. Downloading a page export still explicitly saves source on the user's device; retained server history does not. General REA execution remains unconnected.
 
 Validation includes isolated storage create/readback, body exclusion, malformed/symlink withholding, full-capacity pending behavior with preserved originals, controller-only endpoint behavior and explicit desktop/phone history rendering. Native Windows filesystem/download and live public GET acceptance remain unverified by cloud fixtures.
+
+## Conversation and explicit metadata export
+
+“Show saved page observations” (or “List my saved page observations”) reads the same bounded local history in Auto/Local conversation. Exact command forms only; added instructions return no-effect usage guidance. Controller/origin/mode gates apply. The result resets rolling context/references, displays the returned metadata immediately, and makes no automatic second history request or website/model call. Invalid/missing history remains explicitly absent/unavailable rather than a current readiness result.
+
+Connections and conversation both offer **Download page history metadata** after a result is displayed. The fixed-name JSON export projects only known history fields and record metadata, plus snapshot/export time and a warning that it is editable, unsigned and bounded to the displayed latest records. It includes no source bodies. Exporting creates no server record and makes no new request. Target paths may be private: review before sharing. Browser download preparation failures preserve the displayed result; temporary object URLs are revoked after download initiation. Native Windows/Android downloads and voice recognition are separate acceptance.

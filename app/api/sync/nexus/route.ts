@@ -1,3 +1,5 @@
+import { pageHistoryIntent } from "@/lib/page-history-intent";
+import { conversationPageHistory } from "@/lib/server/conversation-page-history";
 import { pageSourceIntent } from "@/lib/page-source-intent";
 import { conversationPageSource } from "@/lib/server/conversation-page-source";
 import { reaCheckIntent } from "@/lib/rea-check-intent";
@@ -211,6 +213,14 @@ export async function POST(request: Request) {
           data.resetHistory === true,
       });
     };
+    const pageHistoryCommand = pageHistoryIntent(body.query);
+    if (pageHistoryCommand) {
+      if (!["auto", "local"].includes(body.mode as string))
+        throw new SyncError(403, "Page history requires Auto or Local mode.");
+      return reply(
+        await conversationPageHistory(pageHistoryCommand, request.signal),
+      );
+    }
     const pageSourceCommand = pageSourceIntent(body.query);
     if (pageSourceCommand) {
       if (!["auto", "local"].includes(body.mode as string))
