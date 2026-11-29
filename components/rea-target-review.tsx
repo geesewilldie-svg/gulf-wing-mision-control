@@ -1,4 +1,5 @@
 "use client";
+import PageObservationHistory from "./page-observation-history";
 import PageSourceReport from "./page-source-report";
 import { reaPageExport } from "@/lib/rea-page-export";
 import type { ReaTargetPage } from "@/lib/rea-target-page";
@@ -336,6 +337,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
           </button>
         </div>
       </form>
+      <PageObservationHistory enabled={enabled} />
       {!enabled && (
         <p>Open Models and tools with controller access to review a target.</p>
       )}
@@ -445,6 +447,15 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
               <p>
                 {page.bytes} bytes · Checked {page.checkedAt}
               </p>
+              {page.receiptState && (
+                <p>
+                  Metadata receipt:{" "}
+                  {page.receiptState === "saved"
+                    ? "Saved locally"
+                    : "Save pending or unconfirmed; do not repeat the website request just to save it"}
+                  .
+                </p>
+              )}
               {page.report && (
                 <PageSourceReport
                   report={page.report}

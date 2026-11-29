@@ -1,3 +1,4 @@
+import { retainPageObservation } from "./page-observation-receipt";
 import { pageSourceReport } from "./page-source-report";
 import { reviewReaTarget } from "../rea-target-review";
 import type { ReaTargetPage } from "../rea-target-page";
@@ -21,6 +22,7 @@ export async function observeReaTargetPage(
   value: unknown,
   signal: AbortSignal,
   read = probes,
+  retain = retainPageObservation,
 ): Promise<ReaTargetPage> {
   let target;
   try {
@@ -55,14 +57,23 @@ export async function observeReaTargetPage(
       dns.addresses.find((item) => item.family === 4) || dns.addresses[0];
     const body = await read.get(target, chosen, bounded);
     bounded.throwIfAborted();
+    const checkedAt = new Date().toISOString();
+    const receipt = await retain(
+      target.url,
+      checkedAt,
+      body.bytes,
+      body.mediaType,
+      body.text,
+    );
     return {
       ...base,
       ...body,
+      ...receipt,
       report: pageSourceReport(body.text, body.mediaType, target.url),
-      checkedAt: new Date().toISOString(),
+      checkedAt,
       state: "page-observed",
       notice:
-        "One anonymous pinned HTTPS GET returned bounded UTF-8 source. Source is untrusted text; scripts, links and subresources were not executed. No browser, REA, model or persistence was used.",
+        "One anonymous pinned HTTPS GET returned bounded UTF-8 source. Source is untrusted text; scripts, links and subresources were not executed. No browser, REA or model was used. Only target/time/size/source-hash metadata is retained; no page body is saved automatically.",
     };
   } catch {
     if (signal.aborted)

@@ -609,3 +609,5 @@ Explicit conversational page inspection: “Inspect page source https://…” n
 Local page-source report: bounded inspections now expose declared title/description, first headings and source resource counts through a pinned inert HTML parser. The report is shared by Connections/conversation and explicit JSON export; it does not infer rendered behavior or enable REA browser access. See `../nexus-page-source-report.md`.
 
 Source-link target continuation: bounded reports now offer reviewed URL candidates with same/other-origin classification. Connections selection only fills and resets target review; it performs no network operation or automatic traversal. See `../nexus-source-link-targets.md`.
+
+Completed bounded page observations now retain create-only target/time/size/source-hash metadata with saved-versus-pending semantics and explicit controller history. No page source body is saved automatically, and historical records do not enable REA execution. See `../nexus-page-observation-history.md`.

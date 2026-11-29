@@ -1,9 +1,15 @@
 import { pageSourceReport } from "../lib/server/page-source-report";
 import { test, expect } from "@playwright/test";
-import { observeReaTargetPage } from "../lib/server/rea-target-page";
+import { observeReaTargetPage as actualObserve } from "../lib/server/rea-target-page";
 import { reviewReaTarget } from "../lib/rea-target-review";
 import { fixtureRole, fixtureCookieHeader } from "./helpers/access";
 import fs from "node:fs/promises";
+const observeReaTargetPage = (...args: Parameters<typeof actualObserve>) =>
+  actualObserve(args[0], args[1], args[2], async () => ({
+    runId: "11111111-1111-4111-8111-111111111111" as const,
+    sourceSha256: "a".repeat(64),
+    receiptState: "pending" as const,
+  }));
 const target = reviewReaTarget("https://example.com/path");
 const dns = () => ({
   ...target,

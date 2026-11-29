@@ -1,5 +1,8 @@
 import type { PageSourceReport } from "./page-source-report";
 export type ReaTargetPage = {
+  runId?: string;
+  sourceSha256?: string;
+  receiptState?: "saved" | "pending";
   report?: PageSourceReport;
   version: 1;
   url: string;
