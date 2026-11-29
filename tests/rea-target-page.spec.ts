@@ -95,6 +95,31 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
 }, info) => {
   await fixtureRole(context);
   let gets = 0;
+  await page.route("**/api/sync/rea/target/history", (route) =>
+    route.fulfill({
+      json: {
+        state: "available",
+        readAt: new Date().toISOString(),
+        records: [
+          {
+            runId: "earlier",
+            url: target.url,
+            finishedAt: "2026-01-01T00:00:00.000Z",
+            bytes: 84,
+            mediaType: "text/html",
+            sourceSha256: "a".repeat(64),
+          },
+        ],
+        validRecords: 1,
+        withheldRecords: 0,
+        occupiedSlots: 1,
+        capacity: 100,
+        pageLimit: 20,
+        generalSiteInspectionReady: false,
+        notice: "Metadata snapshot",
+      },
+    }),
+  );
   const source =
     '<script>window.__reaExecuted=true</script><img src="https://elsewhere.invalid/leak">';
   await page.route("**/api/sync/rea/target", (route) => {
@@ -126,6 +151,9 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
         ...target,
         checkedAt: new Date().toISOString(),
         state: "page-observed",
+        runId: "current",
+        sourceSha256: "a".repeat(64),
+        receiptState: "saved",
         text: source,
         report: pageSourceReport(
           '<title>Example title</title><h1>Example heading</h1><a href="/next">next</a>',
@@ -171,6 +199,18 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
     name: "REA bounded page observation",
   });
   await expect(region.getByRole("textbox")).toHaveValue(source);
+  await page
+    .getByRole("button", { name: "Show saved page observations", exact: true })
+    .click();
+  const comparison = page.getByRole("region", {
+    name: "Current source comparison",
+  });
+  await expect(comparison).toContainText("Same accepted source fingerprint");
+  expect(gets).toBe(1);
+  await fs.mkdir("artifacts/page-comparison", { recursive: true });
+  await comparison.screenshot({
+    path: `artifacts/page-comparison/${info.project.name}.png`,
+  });
   await expect(
     region.getByRole("region", { name: "Page source report" }),
   ).toContainText("Example title");
@@ -222,6 +262,7 @@ test("explicit source remains inert, fits desktop/phone and clears on edits", as
     page.getByRole("region", { name: "Reviewed REA website target" }),
   ).toHaveCount(0);
   await expect(region).toHaveCount(0);
+  await expect(comparison).toHaveCount(0);
   await expect(downloadButton).toHaveCount(0);
 });
 

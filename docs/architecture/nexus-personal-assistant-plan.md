@@ -613,3 +613,5 @@ Source-link target continuation: bounded reports now offer reviewed URL candidat
 Completed bounded page observations now retain create-only target/time/size/source-hash metadata with saved-versus-pending semantics and explicit controller history. No page source body is saved automatically, and historical records do not enable REA execution. See `../nexus-page-observation-history.md`.
 
 Saved-page metadata continuity: Auto/Local conversation now accepts “Show saved page observations”; Connections and conversation offer an explicit metadata-only JSON snapshot export with no new site/history request. See `../nexus-page-observation-history.md`.
+
+Page-source continuity: Connections can compare a complete current fingerprint with the latest strictly earlier exact-URL record in explicitly loaded history, excluding itself and refusing ambiguous timestamps. This is a local source-string comparison, not a new website request or rendered-site verification. See `../nexus-page-observation-history.md`.

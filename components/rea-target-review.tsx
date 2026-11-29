@@ -337,7 +337,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
           </button>
         </div>
       </form>
-      <PageObservationHistory enabled={enabled} />
+      <PageObservationHistory enabled={enabled} currentObservation={page} />
       {!enabled && (
         <p>Open Models and tools with controller access to review a target.</p>
       )}
