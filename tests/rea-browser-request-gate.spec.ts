@@ -47,8 +47,9 @@ test("real owned browser loads its gated fixture and closes the owned listener",
   await expect(fetch(origin)).rejects.toThrow();
 });
 
-test("real paused navigation to a second owned listener is blocked before HTTP", async () => {
+test("real fetch, image and navigation attempts are blocked before a second listener receives HTTP", async () => {
   let received = 0;
+  const decisions: { type: string; allowed: boolean }[] = [];
   const receiver = http.createServer((_req, res) => {
     received++;
     res.end("unexpected");
@@ -99,6 +100,22 @@ test("real paused navigation to a second owned listener is blocked before HTTP",
             targetId: fixture.targetId,
             flatten: true,
           });
+          {
+            const target = "http://127.0.0.1:" + address.port;
+            const probe = await rpc(
+              "Runtime.evaluate",
+              {
+                expression: `Promise.all([fetch(${JSON.stringify(target + "/fetch")}).then(()=>"unexpected",()=>"refused"),new Promise(resolve=>{const image=new Image();image.onload=()=>resolve("unexpected");image.onerror=()=>resolve("refused");image.src=${JSON.stringify(target + "/image")};})])`,
+                awaitPromise: true,
+                returnByValue: true,
+              },
+              attached.sessionId,
+            );
+            expect(probe.result?.value).toEqual(["refused", "refused"]);
+            expect(decisions).toContainEqual({ type: "XHR", allowed: false });
+            expect(decisions).toContainEqual({ type: "Image", allowed: false });
+            expect(received).toBe(0);
+          }
           const navigation = await rpc(
             "Page.navigate",
             { url: "http://127.0.0.1:" + address.port + "/blocked" },
@@ -110,7 +127,12 @@ test("real paused navigation to a second owned listener is blocked before HTTP",
           socket.close();
         }
       },
-      { executable: "/usr/bin/chromium", testNoSandbox: true },
+      {
+        executable: "/usr/bin/chromium",
+        testNoSandbox: true,
+        testWithoutFixtureCsp: true,
+        onRequestDecision: (type, allowed) => decisions.push({ type, allowed }),
+      },
     );
   } finally {
     receiver.closeAllConnections();

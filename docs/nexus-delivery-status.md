@@ -894,3 +894,10 @@ Validation: production build, TypeScript and all 26 selected desktop/phone compa
 The owned REA self-test now creates a blank target and attaches request-stage interception before navigating. One exact random-fixture GET Document is allowed; other URLs/methods/subresources/reloads are refused. Cache/service-worker bypass and gate-dispatch failure handling remain scoped to this owned target. The fixture retains strict default-src-none CSP: global Emulation script disabling was experimentally incompatible with pinned REA Debugger.enable and is not claimed or shipped. No caller-site browser execution was added.
 
 Validation: production build, TypeScript and all 18 selected desktop/phone request-gate/owned-browser checks passed, including real Chromium second-listener navigation blocked with zero HTTP received and real pinned REA inspection. The strict integration runner separately required and passed all four real catalog/owned-browser checks with no skips/flaky results on isolated Node v24.22.1/REA 6.10.1. Production sandbox settings were preserved; native Windows, browser-wide/new-target/worker/OS network enforcement and arbitrary public-site acceptance remain separate. See `docs/nexus-rea-browser-request-gate.md`.
+
+
+### Real subresource-gate acceptance — November 29, 2026
+
+Strengthened owned-browser acceptance with actual fetch and Image requests plus the existing second navigation against an owned HTTP receiver. An internal test-only CSP-free fixture separates gate refusal from CSP refusal, and a read-only decision observer verifies XHR/Image denial. Production retains strict CSP and fixed-target authority; neither test option is exposed through HTTP.
+
+Validation: production build, TypeScript and all 18 desktop/phone gate/owned-browser checks passed with compatible real pinned REA fixtures and no skips. Real fetch/image/navigation attempts were refused and the receiver observed zero HTTP requests. No UI or operator workflow changed; native Windows and all-target/worker/browser-wide network enforcement remain separate. See `docs/nexus-rea-browser-request-gate.md`.

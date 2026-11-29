@@ -18,6 +18,8 @@ export class OwnedBrowserCleanupError extends SyncError {
 export type OwnedBrowserFixtureOptions = {
   executable?: string;
   testNoSandbox?: boolean;
+  testWithoutFixtureCsp?: boolean;
+  onRequestDecision?: (type: string, allowed: boolean) => void;
 };
 async function browserExecutable() {
   const candidates =
@@ -109,7 +111,9 @@ export async function withOwnedReaBrowser<T>(
     response.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
-      "Content-Security-Policy": "default-src 'none'",
+      ...(options.testWithoutFixtureCsp
+        ? {}
+        : { "Content-Security-Policy": "default-src 'none'" }),
     });
     response.end(
       "<!doctype html><html><head><title>" +
@@ -281,6 +285,7 @@ export async function withOwnedReaBrowser<T>(
             return;
           }
           const allowed = allowRequest(params);
+          options.onRequestDecision?.(String(params.resourceType), allowed);
           void rpc(
             allowed ? "Fetch.continueRequest" : "Fetch.failRequest",
             allowed
