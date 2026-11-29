@@ -1,4 +1,5 @@
 "use client";
+import type { ReaOfflineInspection } from "@/lib/rea-offline-inspection";
 import PageObservationHistory from "./page-observation-history";
 import PageSourceReport from "./page-source-report";
 import { reaPageExport } from "@/lib/rea-page-export";
@@ -15,11 +16,12 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     [result, setResult] = useState<Review | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [snapshot, setSnapshot] = useState<ReaOfflineInspection | null>(null);
   const [page, setPage] = useState<ReaTargetPage | null>(null);
   const [https, setHttps] = useState<ReaTargetHttps | null>(null);
   const [dns, setDns] = useState<ReaTargetDns | null>(null);
   const [operation, setOperation] = useState<
-    "review" | "dns" | "https" | "page"
+    "review" | "dns" | "https" | "page" | "snapshot"
   >("review");
   const pending = useRef<AbortController | null>(null);
   function clear() {
@@ -29,6 +31,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setDns(null);
     setHttps(null);
     setPage(null);
+    setSnapshot(null);
     setBusy(false);
     setMessage("");
   }
@@ -48,6 +51,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setDns(null);
     setHttps(null);
     setPage(null);
+    setSnapshot(null);
     setResult(null);
     setMessage("");
     try {
@@ -88,6 +92,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setDns(null);
     setHttps(null);
     setPage(null);
+    setSnapshot(null);
     setMessage("");
     try {
       const expected = reviewReaTarget(url);
@@ -122,6 +127,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
         setDns(null);
         setHttps(null);
         setPage(null);
+        setSnapshot(null);
         setMessage((error as Error).message);
       }
     } finally {
@@ -136,6 +142,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setOperation("https");
     setHttps(null);
     setPage(null);
+    setSnapshot(null);
     setMessage("");
     try {
       const expected = reviewReaTarget(url);
@@ -191,6 +198,68 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
         setDns(null);
         setHttps(null);
         setPage(null);
+        setSnapshot(null);
+        setMessage((error as Error).message);
+      }
+    } finally {
+      if (!controller.signal.aborted) setBusy(false);
+    }
+  }
+  async function inspectOffline() {
+    if (!enabled || busy || !result || page?.state !== "page-observed") return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    setOperation("snapshot");
+    setSnapshot(null);
+    setMessage("");
+    try {
+      const expected = reviewReaTarget(url);
+      const response = await fetch("/api/sync/rea/target", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "inspect-rea-offline-source",
+          url: result.url,
+        }),
+        signal: controller.signal,
+      });
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      if (!response.ok)
+        throw Error(data.error || "Offline inspection unavailable.");
+      const p = data.page,
+        s = data.snapshot;
+      if (
+        p?.version !== 1 ||
+        p.executionReady !== false ||
+        p.state !== "page-observed" ||
+        p.url !== expected.url ||
+        p.origin !== expected.origin ||
+        p.hostname !== expected.hostname ||
+        typeof p.text !== "string" ||
+        p.text.length > 262144 ||
+        s?.version !== 1 ||
+        s.executionReady !== false ||
+        s.url !== expected.url ||
+        typeof s.notice !== "string" ||
+        s.notice.length > 2000 ||
+        !/^ev_[a-f0-9]{64}$/.test(s.evidenceId) ||
+        !/^[a-f0-9]{64}$/.test(s.evidenceSha256) ||
+        !/^[a-f0-9]{64}$/.test(s.sourceSha256) ||
+        !/^[a-f0-9]{64}$/.test(s.fragmentSha256) ||
+        !Number.isInteger(s.fragmentBytes) ||
+        s.fragmentBytes < 0 ||
+        s.fragmentBytes > 131072 ||
+        typeof s.truncated !== "boolean"
+      )
+        throw Error("Offline inspection response is unsupported.");
+      setPage(p);
+      setSnapshot(s);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setPage(null);
+        setSnapshot(null);
         setMessage((error as Error).message);
       }
     } finally {
@@ -229,6 +298,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     setBusy(true);
     setOperation("page");
     setPage(null);
+    setSnapshot(null);
     setMessage("");
     try {
       const expected = reviewReaTarget(url);
@@ -268,6 +338,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
     } catch {
       if (!controller.signal.aborted) {
         setPage(null);
+        setSnapshot(null);
         setMessage("Page inspection unavailable; no source accepted.");
       }
     } finally {
@@ -343,13 +414,15 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
       )}
       {busy && (
         <p role="status">
-          {operation === "page"
-            ? "Reading one bounded page…"
-            : operation === "https"
-              ? "Checking one pinned HTTPS endpoint…"
-              : operation === "dns"
-                ? "Checking server DNS only…"
-                : "Reviewing address format locally…"}
+          {operation === "snapshot"
+            ? "Fetching fresh source and inspecting its isolated offline snapshot…"
+            : operation === "page"
+              ? "Reading one bounded page…"
+              : operation === "https"
+                ? "Checking one pinned HTTPS endpoint…"
+                : operation === "dns"
+                  ? "Checking server DNS only…"
+                  : "Reviewing address format locally…"}
         </p>
       )}
       {message && <p role="status">{message}</p>}
@@ -500,6 +573,48 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
                 </button>
               </div>
             </>
+          )}
+          {page?.state === "page-observed" && (
+            <>
+              <p>
+                Offline REA inspection first verifies the pinned tool, then
+                fetches a fresh bounded page. It inspects only a sanitized local
+                snapshot, with scripts, resources, forms and styles removed.
+                Temporary REA/browser files are cleaned; completed page metadata
+                may be retained. This does not open the website in a browser.
+              </p>
+              <div className="nexus-actions">
+                <button
+                  disabled={!enabled || busy}
+                  onClick={() => void inspectOffline()}
+                >
+                  Inspect offline snapshot with REA
+                </button>
+              </div>
+            </>
+          )}
+          {snapshot && (
+            <section aria-label="REA offline snapshot result">
+              <h4>Offline source snapshot inspected</h4>
+              <p>{snapshot.notice}</p>
+              <p>
+                Source checked {snapshot.sourceCheckedAt} · Completed{" "}
+                {snapshot.completedAt}
+              </p>
+              <p>
+                {snapshot.fragmentBytes} fragment bytes ·{" "}
+                {snapshot.truncated
+                  ? "Truncated snapshot"
+                  : "Within snapshot limits"}{" "}
+                · Capture: {snapshot.completeness}
+              </p>
+              <p style={{ overflowWrap: "anywhere" }}>
+                Evidence: {snapshot.evidenceId}
+              </p>
+              <p style={{ overflowWrap: "anywhere" }}>
+                Source SHA-256: {snapshot.sourceSha256}
+              </p>
+            </section>
           )}
           {https && (
             <section aria-label="REA target HTTPS observation">
