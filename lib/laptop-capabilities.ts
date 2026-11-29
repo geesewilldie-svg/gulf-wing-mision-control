@@ -107,12 +107,40 @@ export const laptopCapabilities: readonly LaptopCapability[] = [
       "Reported model/digest and historical timestamps; generated descriptions are unverified. Native device/ASR, actual image decoding and hardware acceptance remain unverified. No continuous vision or hosted image adapter.",
   },
   {
+    id: "web.bounded-source",
+    version: 1,
+    name: "Bounded website source reports",
+    implemented: true,
+    description:
+      "Explicit named HTTPS source retrieval with title/headings/resource reports, source links for separate review, saved metadata and exact-target fingerprint comparison. This reads bounded source, not a live rendered browser page.",
+    effects:
+      "An explicit check can query DNS and send one anonymous pinned HTTPS request. Reading saved metadata or this overview contacts no website.",
+    authorization:
+      "Paired controller, strict URL policy and separate explicit actions; Auto/Local commands include ‘Inspect page source https://…’ and ‘Show saved page observations’.",
+    verification:
+      "Fresh public-only DNS, TLS/peer checks and bounded complete UTF-8 source acceptance. Declared page text/counts do not establish truth or rendered behavior; live public/native acceptance remains separate.",
+  },
+  {
+    id: "rea.offline-source",
+    version: 1,
+    name: "REA offline source inspection",
+    implemented: true,
+    description:
+      "Fetch fresh bounded source and inspect only its sanitized local snapshot with pinned REA. Save/review/export metadata without source bodies or raw artifacts. Live website navigation and signed-in browser control are not enabled.",
+    effects:
+      "Explicit inspection verifies the tool, retrieves source, then launches one temporary owned browser/tool inspection with cleanup. History/export starts no inspection.",
+    authorization:
+      "Paired controller and compatible installed pinned runtime/package. Use ‘Inspect offline snapshot https://…’ or ‘Show saved offline REA inspections’ in Auto/Local, or the separate Connections controls.",
+    verification:
+      "Source/fragment binding, owned target evidence and process/workspace/browser cleanup. Real isolated Linux fixtures passed; this overview does not check setup, live sites or native Windows readiness.",
+  },
+  {
     id: "rea.owned-diagnostic",
     version: 1,
     name: "REA owned browser diagnostic",
     implemented: true,
     description:
-      "Pinned isolated REA preflight, protocol check and one fixed Nexus-owned browser fixture, with retained metadata review/export. General website inspection and signed-in browser control remain unconnected.",
+      "Pinned isolated REA preflight, protocol check and one fixed Nexus-owned browser fixture, with retained metadata review/export. Live rendered-site inspection and signed-in browser control remain unconnected; offline source inspection is a separate capability.",
     effects:
       "Explicit diagnostics can launch one owned tool process and temporary headless browser; this overview launches neither.",
     authorization:
@@ -126,7 +154,7 @@ export const laptopCapabilities: readonly LaptopCapability[] = [
     name: "Browser control",
     implemented: false,
     description:
-      "Reading or clicking pages, controlling existing tabs and acting in signed-in accounts are not implemented.",
+      "Interacting with live rendered pages, controlling existing tabs and acting in signed-in accounts are not implemented. Bounded source retrieval and sanitized offline inspection are separate explicit controls.",
     effects: "None; no execution adapter.",
     authorization: "No grant or adapter is provided.",
     verification: "Not implemented.",

@@ -4,11 +4,11 @@ export const plannedConnectionTargets = [
   {
     id: "rea",
     name: "REA inspection tools",
-    status: "Owned diagnostic implemented",
+    status: "Offline source inspection implemented",
     detail:
-      "Pinned rea-agents 6.10.1 supports isolated staging, protocol checks and one Nexus-owned browser diagnostic with saved metadata review. Compatible runtime/package setup is checked separately. General target-scoped website inspection and signed-in browser control remain unconnected.",
+      "Pinned rea-agents 6.10.1 supports isolated staging/protocol checks, the owned-browser diagnostic and explicit sanitized offline source inspection with saved metadata review/export. Runtime/package setup is checked separately. Live website navigation, signed-in control and arbitrary browser actions remain unconnected.",
     authorization:
-      "Paired controller and explicit diagnostic actions are required. This overview starts no setup, tool process, browser attachment or inspection. Historical success is not current readiness.",
+      "Paired controller and separate explicit diagnostic/inspection actions are required. This overview starts no setup, tool process, browser attachment or inspection. Historical success is not current readiness.",
   },
   {
     id: "hugging-face",

@@ -74,7 +74,7 @@ test("connection inventory separates public/private setup, selected vaults, save
     expect(card(id).authorization).toBeTruthy();
     expect(card(id).detail).not.toContain("Enabled");
   }
-  expect(card("rea").status).toBe("Owned diagnostic implemented");
+  expect(card("rea").status).toBe("Offline source inspection implemented");
   expect(card("hugging-face").status).toBe(
     "Reviewed model lifecycle implemented",
   );

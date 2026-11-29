@@ -178,13 +178,25 @@ test("capability cards show honest unsupported actions in the assistant", async 
     "Reviewed local model lifecycle",
     "Local camera and screen questions",
     "REA owned browser diagnostic",
+    "Bounded website source reports",
+    "REA offline source inspection",
   ]) {
     const card = page.getByRole("region", { name, exact: true });
     await expect(card).toContainText("Included in this build");
     await expect(card).toContainText("Effects:");
     await expect(card).toContainText("Evidence and limits:");
   }
+  const offline = page.getByRole("region", {
+    name: "REA offline source inspection",
+    exact: true,
+  });
+  await expect(offline).toContainText("does not check setup");
+  await expect(offline).toContainText("History/export starts no inspection");
   await mkdir("artifacts/capability-overview", { recursive: true });
+  await offline.screenshot({
+    path: `artifacts/capability-overview/${info.project.name}-offline.png`,
+  });
+
   await page
     .getByRole("region", {
       name: "Local camera and screen questions",

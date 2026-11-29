@@ -635,3 +635,5 @@ Offline REA conversation continuity: “Inspect offline snapshot https://…” 
 Offline REA retention continuity: completed accepted inspections now attempt bounded create-only projected metadata receipts with saved/pending state; explicit controller history/export survives refresh without retaining page bodies/raw artifacts or rerunning tools. See `../nexus-rea-offline-inspection.md`.
 
 Saved offline REA conversation: “Show saved offline REA inspections” now reads the same bounded projected history in Auto/Local mode and displays/exports it without a second request or rerunning tools. See `../nexus-rea-offline-inspection.md`.
+
+Capability reconciliation: build-level overview/connection summaries now list bounded source reports and offline REA as delivered explicit controls while keeping live rendered-site/signed-in browser authority unavailable. No live discovery or tool execution is performed by capability reads. See `../nexus-laptop-capabilities.md`.

@@ -957,3 +957,10 @@ Validation: production build, TypeScript and all 28 selected desktop/phone reten
 “Show saved offline REA inspections” now reads the existing bounded projected metadata history in Auto/Local conversation. Exact command grammar, no-effect help, controller/origin/mode guards and cancellation apply. The shared viewer renders returned records immediately and uses their existing metadata-only export without a second history read, inspection, website or model request. Historical records remain separate from current readiness; source bodies/raw artifacts are not restored or shared.
 
 Validation: production build, TypeScript and all 22 selected desktop/phone conversation/history/offline-source/spacing checks passed. Tests cover grammar/help, one read, cancellation, compiled mode/controller guards and parsed saved-record download with zero repeat requests. Populated desktop/phone saved-record layouts were visually reviewed. No browser execution contract changed; native speech/download acceptance remains separate. See `docs/nexus-rea-offline-inspection.md`.
+
+
+### Website/REA capability reconciliation — November 29, 2026
+
+The build-level laptop registry and assistant overview now list bounded website source reports and isolated offline REA inspection as separate delivered controls. Their descriptions name explicit commands and metadata-history behavior while keeping live rendered-page interaction, existing-tab control and signed-in actions unavailable. The REA connection card now reflects offline source inspection rather than only the old diagnostic. Listing capabilities does not inspect runtime readiness, contact websites/models or launch tools.
+
+Validation: production build, TypeScript and all 22 selected desktop/phone capability/inventory/spacing checks passed. Existing no-external-effects/configuration/access tests remain intact; populated new cards and explicit evidence/setup limits were reviewed on desktop/phone. No new execution authority or native acceptance was inferred. See `docs/nexus-laptop-capabilities.md`.

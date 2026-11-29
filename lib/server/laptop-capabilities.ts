@@ -60,7 +60,7 @@ export async function laptopCapabilitiesAnswer() {
   return {
     engine: "Nexus laptop capabilities",
     answer:
-      "This build includes selected-file reading, reviewed drafts/links, service checks, current-record search, reviewed local model lifecycle, single-frame local visual questions and a fixed REA owned-browser diagnostic. Each has separate setup and explicit controls; this overview checks no runtime, captures no image and starts no tool. General computer control, arbitrary website inspection and continuous vision remain unconnected. Included does not mean configured, currently available or verified on your hardware.",
+      "This build includes selected-file reading, reviewed drafts/links, service checks, current-record search, reviewed local model lifecycle, single-frame local visual questions, bounded website source reports, isolated offline REA source inspection and a fixed REA owned-browser diagnostic. Each has separate setup and explicit controls; this overview checks no runtime, captures no image and starts no tool. General computer control, live rendered-site browser control and continuous vision remain unconnected. Included does not mean configured, currently available or verified on your hardware.",
     capabilities,
     sources: [],
     warnings: [],
