@@ -145,9 +145,9 @@ test("both DNS families are required; only ENODATA counts as absent family and c
       throw { code: "ETIMEOUT" };
     },
   } as unknown as Resolver;
-  await expect(resolveReaDns("example.com", signal(), partial)).rejects.toThrow(
-    "Incomplete",
-  );
+  await expect(
+    resolveReaDns("example.com", signal(), partial),
+  ).rejects.toMatchObject({ reason: "timeout" });
   const socket = createSocket("udp4");
   await new Promise<void>((resolve) => socket.bind(0, "127.0.0.1", resolve));
   const address = socket.address();
@@ -421,4 +421,47 @@ test("desktop/phone DNS is explicit, target-bound and cleared on edits or mismat
       .getByRole("status")
       .filter({ hasText: "Target DNS response is unsupported" }),
   ).toBeVisible();
+});
+
+test("DNS failures project bounded reason categories and withhold partial answers", async () => {
+  for (const [code, reason] of [
+    ["ECONNREFUSED", "resolver-refused"],
+    ["EREFUSED", "resolver-refused"],
+    ["ETIMEOUT", "timeout"],
+    ["ENOTFOUND", "name-not-found"],
+    ["PRIVATE_UNKNOWN_CODE", "incomplete"],
+  ]) {
+    const resolver = {
+      resolve4: async () => [{ address: "8.8.8.8", ttl: 10 }],
+      resolve6: async () => {
+        throw { code, message: "PRIVATE_RESOLVER_DETAIL" };
+      },
+      cancel: () => {},
+    } as unknown as Resolver;
+    const result = await observeReaTargetDns(
+      "https://example.com/",
+      signal(),
+      (host, sig) => resolveReaDns(host, sig, resolver),
+    );
+    expect(result.state).toBe("unavailable");
+    expect(result.failureReason).toBe(reason);
+    expect(result.addresses).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("PRIVATE_");
+  }
+  expect(
+    (
+      await observeReaTargetDns(
+        "https://example.com/",
+        signal(),
+        async () => [],
+      )
+    ).failureReason,
+  ).toBe("no-addresses");
+  expect(
+    (
+      await observeReaTargetDns("https://example.com/", signal(), async () => [
+        { address: "8.8.8.8", family: 4, ttl: -1 },
+      ])
+    ).failureReason,
+  ).toBe("unsupported");
 });

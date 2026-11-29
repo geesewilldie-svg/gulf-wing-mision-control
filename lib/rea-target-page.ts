@@ -1,5 +1,7 @@
+import type { ReaDnsFailureReason } from "./rea-target-dns";
 import type { PageSourceReport } from "./page-source-report";
 export type ReaTargetPage = {
+  dnsFailureReason?: ReaDnsFailureReason;
   failureStage?: "dns" | "https-or-source";
   runId?: string;
   sourceSha256?: string;

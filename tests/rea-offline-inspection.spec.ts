@@ -103,6 +103,7 @@ test("pipeline verifies before fresh GET, binds source to owned snapshot and inv
       state: "unavailable",
       text: null,
       failureStage: "dns",
+      dnsFailureReason: "resolver-refused",
     }) as any;
   await expect(
     inspectReaOfflineSource(
@@ -112,6 +113,13 @@ test("pipeline verifies before fresh GET, binds source to owned snapshot and inv
     ),
   ).rejects.toThrow("No HTTPS request");
   expect(dnsFailure.calls).not.toContain("browser");
+  await expect(
+    inspectReaOfflineSource(
+      url,
+      new AbortController().signal,
+      dnsFailure.run as any,
+    ),
+  ).rejects.toThrow("configured resolver refused");
   const wrong = operations();
   wrong.run.browser = async (_signal, callback) =>
     callback(
@@ -261,7 +269,7 @@ test("desktop/phone snapshot invocation stays explicit and clears after target e
         status: 503,
         json: {
           error:
-            "Fresh public-only DNS could not be accepted. No HTTPS request or offline browser inspection was started. No retry was attempted.",
+            "The configured resolver refused at least one DNS query. No HTTPS request or offline browser inspection was started. No retry was attempted.",
         },
       });
     expect(body).toEqual({ action: "inspect-rea-offline-source", url });

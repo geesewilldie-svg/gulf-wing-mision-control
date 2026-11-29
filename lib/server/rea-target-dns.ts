@@ -1,6 +1,10 @@
 import { Resolver } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import { reviewReaTarget } from "../rea-target-review";
+import {
+  dnsFailureDescription,
+  type ReaDnsFailureReason,
+} from "../rea-target-dns";
 import type { ReaTargetDns } from "../rea-target-dns";
 import { SyncError } from "./sync-store";
 const denied4 = new BlockList();
@@ -42,6 +46,11 @@ export function publicReaAddress(value: unknown): boolean {
         global6.check(value, "ipv6") &&
         !denied6.check(value, "ipv6");
 }
+class DnsObservationError extends Error {
+  constructor(public reason: ReaDnsFailureReason) {
+    super("DNS observation unavailable");
+  }
+}
 type Answer = { address: string; family: 4 | 6; ttl: number };
 export async function resolveReaDns(
   hostname: string,
@@ -51,7 +60,11 @@ export async function resolveReaDns(
   signal.throwIfAborted();
   const cancel = () => resolver.cancel();
   signal.addEventListener("abort", cancel, { once: true });
-  const deadline = setTimeout(cancel, 4000);
+  let timedOut = false;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    cancel();
+  }, 4000);
   try {
     signal.throwIfAborted();
     const results = await Promise.allSettled([
@@ -59,15 +72,34 @@ export async function resolveReaDns(
       resolver.resolve6(hostname, { ttl: true }),
     ]);
     signal.throwIfAborted();
+    const failures = results.filter(
+      (result) =>
+        result.status === "rejected" && result.reason?.code !== "ENODATA",
+    );
+    if (failures.length) {
+      const codes = failures.map((result) =>
+        result.status === "rejected" ? result.reason?.code : "",
+      );
+      throw new DnsObservationError(
+        codes.some((code) => ["ECONNREFUSED", "EREFUSED"].includes(code))
+          ? "resolver-refused"
+          : timedOut ||
+              codes.some((code) => ["ETIMEOUT", "ETIMEDOUT"].includes(code))
+            ? "timeout"
+            : codes.includes("ENOTFOUND")
+              ? "name-not-found"
+              : "incomplete",
+      );
+    }
     const answers: Answer[] = [];
     for (let i = 0; i < results.length; i++) {
       const result = results[i];
       if (result.status === "rejected") {
         if (result.reason?.code === "ENODATA") continue;
-        throw Error("Incomplete DNS observation");
+        throw new DnsObservationError("incomplete");
       }
       if (!Array.isArray(result.value) || result.value.length > 32)
-        throw Error("Unsupported DNS coverage");
+        throw new DnsObservationError("unsupported");
       for (const item of result.value)
         answers.push({ ...item, family: i === 0 ? 4 : 6 });
     }
@@ -106,8 +138,9 @@ export async function observeReaTargetDns(
   try {
     const observed = await lookup(target.hostname, signal);
     signal.throwIfAborted();
-    if (!Array.isArray(observed) || !observed.length || observed.length > 64)
-      throw Error("Unsupported DNS coverage");
+    if (!Array.isArray(observed) || observed.length > 64)
+      throw new DnsObservationError("unsupported");
+    if (!observed.length) throw new DnsObservationError("no-addresses");
     const unique = new Map<string, Answer>();
     for (const item of observed) {
       if (
@@ -119,7 +152,7 @@ export async function observeReaTargetDns(
         item.ttl > 2147483647 ||
         item.address.includes("%")
       )
-        throw Error("Unsupported DNS answer");
+        throw new DnsObservationError("unsupported");
       const address =
         item.family === 6
           ? new URL(`http://[${item.address}]/`).hostname.slice(1, -1)
@@ -157,11 +190,16 @@ export async function observeReaTargetDns(
       ...base,
       checkedAt: new Date().toISOString(),
       state: "unavailable",
+      failureReason:
+        error instanceof DnsObservationError ? error.reason : "unavailable",
       answerCount: 0,
       blockedAnswers: 0,
       addresses: [],
       notice:
-        "DNS answers were missing, incomplete, unsupported or unavailable. No public-only result was accepted. No HTTP, browser, REA or model request was made.",
+        dnsFailureDescription(
+          error instanceof DnsObservationError ? error.reason : "unavailable",
+        ) +
+        " No public-only result or partial addresses were accepted. No HTTP, browser, REA or model request was made.",
     };
   } finally {
     active--;

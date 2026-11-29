@@ -26,3 +26,9 @@ Validation includes conservative IPv4/IPv6 classification, mixed results, partia
 
 
 A separate [pinned HTTPS HEAD check](nexus-rea-target-https.md) is now implemented. It revalidates DNS and binds a single TLS connection itself; it does not reuse the displayed snapshot as authority. Full page/browser inspection and subresource controls remain unconnected.
+
+## Bounded failure categories — November 29, 2026
+
+Unavailable observations now include an optional known `failureReason`: resolver-refused, timeout, name-not-found, incomplete, no-addresses, unsupported or unavailable. These are synthesized from the resolver contract and bounded answer validation; no raw error strings, resolver addresses, internal query details or unknown error codes are returned. A partial A/AAAA result remains fully withheld. If multiple queries fail, refusal takes precedence over timeout, then name-not-found, then incomplete; notices say at least one query and do not claim that every family had the same failure. ENODATA remains the sole accepted absent-family result. Outer-deadline cancellation maps to timeout unless caller cancellation wins, which preserves its explicit cancelled result.
+
+Source/offline results propagate the category and a safe description while preserving no-HTTPS-started DNS boundary reporting. No alternate resolver, system-lookup fallback, retry, address-policy relaxation or automatic inspection is introduced. A direct public example.com diagnostic in this environment observed ECONNREFUSED for both A and AAAA; this identifies the observed query outcome here, not the owner's Windows resolver health or a universal infrastructure cause.

@@ -1,3 +1,7 @@
+import {
+  dnsFailureDescription,
+  type ReaDnsFailureReason,
+} from "../rea-target-dns";
 import { retainPageObservation } from "./page-observation-receipt";
 import { pageSourceReport } from "./page-source-report";
 import { reviewReaTarget } from "../rea-target-review";
@@ -41,10 +45,12 @@ export async function observeReaTargetPage(
     hostname: target.hostname,
     executionReady: false as const,
   };
+  let dnsFailureReason: ReaDnsFailureReason | undefined;
   let failureStage: "dns" | "https-or-source" = "dns";
   try {
     const dns = await read.dns(target.url, bounded);
     bounded.throwIfAborted();
+    dnsFailureReason = dns.failureReason;
     if (
       dns.url !== target.url ||
       dns.origin !== target.origin ||
@@ -90,12 +96,16 @@ export async function observeReaTargetPage(
       checkedAt: new Date().toISOString(),
       state: "unavailable",
       failureStage,
+      ...(failureStage === "dns" && dnsFailureReason
+        ? { dnsFailureReason }
+        : {}),
       text: null,
       bytes: 0,
       mediaType: null,
       notice:
         failureStage === "dns"
-          ? "Fresh public-only DNS could not be accepted. No HTTPS request or offline browser inspection was started. No retry was attempted."
+          ? dnsFailureDescription(dnsFailureReason) +
+            " No HTTPS request or offline browser inspection was started. No retry was attempted."
           : "A complete bounded page could not be accepted. The site may have received one GET. No redirect, retry or alternate address was attempted; no partial source was retained.",
     };
   } finally {
