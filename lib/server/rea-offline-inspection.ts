@@ -1,3 +1,4 @@
+import { retainOfflineInspection } from "./rea-offline-receipt";
 import { createHash } from "node:crypto";
 import { reviewReaTarget } from "../rea-target-review";
 import type { ReaOfflineResult } from "../rea-offline-inspection";
@@ -19,6 +20,7 @@ export async function inspectReaOfflineSource(
   value: unknown,
   signal: AbortSignal,
   run = operations,
+  retain = retainOfflineInspection,
 ): Promise<ReaOfflineResult> {
   let target;
   try {
@@ -88,7 +90,8 @@ export async function inspectReaOfflineSource(
       },
     );
     bounded.throwIfAborted();
-    return { page, snapshot };
+    const receipt = await retain(snapshot);
+    return { page, snapshot: { ...snapshot, ...receipt } };
   } catch (error) {
     if (
       error instanceof OwnedBrowserCleanupError &&

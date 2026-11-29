@@ -3,9 +3,14 @@ import { OwnedBrowserCleanupError } from "../lib/server/owned-rea-browser";
 import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
-import { inspectReaOfflineSource } from "../lib/server/rea-offline-inspection";
+import { inspectReaOfflineSource as actualInspect } from "../lib/server/rea-offline-inspection";
 import { fixtureRole, fixtureCookieHeader } from "./helpers/access";
 import { reviewReaTarget } from "../lib/rea-target-review";
+const inspectReaOfflineSource = (...args: Parameters<typeof actualInspect>) =>
+  actualInspect(args[0], args[1], args[2], async () => ({
+    runId: "11111111-1111-4111-8111-111111111111" as const,
+    receiptState: "pending" as const,
+  }));
 const url = "https://example.com/path",
   source = "<h2>Captured source</h2>",
   hash = createHash("sha256").update(source).digest("hex");

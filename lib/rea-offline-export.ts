@@ -3,6 +3,8 @@ export function reaOfflineExport(value: ReaOfflineInspection) {
   return {
     format: "nexus-rea-offline-source-observation",
     version: 1,
+    runId: value.runId,
+    receiptState: value.receiptState,
     exportedAt: new Date().toISOString(),
     url: value.url,
     completedAt: value.completedAt,

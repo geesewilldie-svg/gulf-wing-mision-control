@@ -1,4 +1,5 @@
 "use client";
+import ReaOfflineHistory from "./rea-offline-history";
 import ReaOfflineResult from "./rea-offline-result";
 import type { ReaOfflineInspection } from "@/lib/rea-offline-inspection";
 import PageObservationHistory from "./page-observation-history";
@@ -409,6 +410,7 @@ export default function ReaTargetReview({ enabled }: { enabled: boolean }) {
           </button>
         </div>
       </form>
+      <ReaOfflineHistory enabled={enabled} />
       <PageObservationHistory enabled={enabled} currentObservation={page} />
       {!enabled && (
         <p>Open Models and tools with controller access to review a target.</p>

@@ -39,6 +39,15 @@ export default function ReaOfflineResult({
     <section aria-label="REA offline snapshot result">
       <h4>Offline source snapshot inspected</h4>
       <p>{snapshot.notice}</p>
+      {snapshot.receiptState && (
+        <p>
+          Metadata receipt:{" "}
+          {snapshot.receiptState === "saved"
+            ? "Saved locally"
+            : "Save pending or unconfirmed; do not repeat inspection just to save it"}
+          .
+        </p>
+      )}
       <p style={{ overflowWrap: "anywhere" }}>Target: {snapshot.url}</p>
       <p>
         Source checked {snapshot.sourceCheckedAt} · Completed{" "}

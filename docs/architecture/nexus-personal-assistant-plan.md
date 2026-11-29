@@ -631,3 +631,5 @@ REA run lifecycle: after integrity gates, pinned processes now use temporary wor
 Owner-facing offline REA source inspection now composes pinned catalog preflight, fresh bounded GET, source-bound inert local browser capture and accepted process/workspace/browser cleanup. General live browser execution stays unavailable. See `../nexus-rea-offline-inspection.md`. Whole-architecture estimate is approximately 60%, with remaining scope described in `../nexus-completion-estimate.md`.
 
 Offline REA conversation continuity: “Inspect offline snapshot https://…” now invokes the same URL-only guarded pipeline in Auto/Local mode. Connections/conversation share an explicit projected metadata-only download with no tool rerun or source-body inclusion. See `../nexus-rea-offline-inspection.md`.
+
+Offline REA retention continuity: completed accepted inspections now attempt bounded create-only projected metadata receipts with saved/pending state; explicit controller history/export survives refresh without retaining page bodies/raw artifacts or rerunning tools. See `../nexus-rea-offline-inspection.md`.
