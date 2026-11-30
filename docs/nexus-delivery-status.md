@@ -1006,3 +1006,10 @@ Validation: production build, TypeScript and all 24 selected desktop/phone snaps
 Inspected the employee staged launch repository, its dedicated sender/contract runner and release boundaries. Incorporated the existing signed receiver and minimal deployment host from the separate integration branch into the active Nexus branch. Dedicated machine authentication stays separate from Controller pairing, employee/customer sessions and workspace sync; event receipts remain in their separate SQLite inbox. No existing company workspace is overwritten or treated as a job mirror.
 
 Validation: eight receiver/HTTP host checks, five sender checks and the real cross-repository synthetic six-event/lost-ack contract check passed. Current production build and TypeScript passed. Public pilot probes could not confirm reachability here. No live integration credentials, paid host deployment, live business transfer, automatic sync or intended-workspace visibility were established. See `docs/gulf-wing-app-integration.md` for the concrete remaining hosted acceptance and operator-inbox decisions.
+
+
+### Co-hosting inbox visibility and dedicated cloud read channel — November 30, 2026
+
+Added an explicit controller-only Co-hosting event-history view and signed read route on both receiver hosts. Local reads use the configured inbox; remote reads require exact HTTPS origin/company and a distinct read-only service key, nonce-bound signed replies, bounded validation and no fallback. Sender write authority and Controller pairing remain separate. No job mutations or authoritative mirror were introduced.
+
+Validation: production build/TypeScript, 12 desktop/phone protocol/access/UI/spacing checks, eight receiver/HTTP checks and original synthetic cross-project lost-ack sender contract passed. Desktop/phone populated layouts reviewed. No cloud deployment, secrets or live business transfer performed; actual hosting/persistence/backup and workspace acceptance remain open. Business-workspace handoff prepared in `docs/business-workspace-handoff.md`.

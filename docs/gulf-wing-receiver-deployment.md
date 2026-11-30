@@ -5,6 +5,7 @@ A minimal deployable inbox host is prepared. It reuses the existing signed recei
 - `GET /healthz` for a minimal storage-access health check.
 - `POST /api/integrations/gulf-wing/handshake`.
 - `POST /api/integrations/gulf-wing/events`.
+- `POST /api/integrations/gulf-wing/inbox`, available only with a separate `GULF_WING_INBOX_READ_KEY`.
 
 All other paths, including Controller pairing/workspace routes and the Mission Control UI, return 404. No customer/employee signs in here. This component receives the allowlisted minimal event summaries only; it does not execute agents, control a laptop, collect money or expose the Controller.
 
@@ -30,3 +31,5 @@ In the management app, use Integrations → Verify and sync. Confirm a synthetic
 On November 17, 2026, the existing receiver plus new HTTP-host tests passed: **8 tests**, including missing configuration, closed Controller paths, Origin/signature rejection, signed event acknowledgement, exact duplicate handling and persistent SQLite after a host restart. The actual Gulf Wing sender/receiver contract check also passed locally.
 
 The dedicated image built successfully and accepted a signed synthetic event under a non-root user, with a read-only root filesystem and disposable writable inbox. Controller routes remained unavailable. This is not evidence of a deployed Render service, an actual provider disk/backup, matching hosted secrets, public TLS or visibility in the operator's Mission Control UI. No external job events were sent.
+
+The Co-hosting UI now supports explicitly reading this cloud inbox via an authenticated server-side connection. Configure the distinct read key securely on both the cloud receiver and laptop Nexus, plus the company and `GULF_WING_INBOX_URL` on the laptop. See [inbox read configuration](gulf-wing-app-integration.md#co-hosting-inbox-view-and-remote-reads--november-30-2026). This source capability has fixture acceptance only; provider deployment and actual workspace visibility still require live acceptance. Do not reuse the write key or expose the local SQLite file.

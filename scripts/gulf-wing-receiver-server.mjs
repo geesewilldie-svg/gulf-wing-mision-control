@@ -15,7 +15,7 @@ export function createReceiverServer({env=process.env}={}){
   const json=(status,value)=>{res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(value));};
   let route;try{route=new URL(req.url,'http://receiver.local').pathname;}catch{json(400,{error:'Invalid request'});req.resume();return;}
   if(route==='/healthz'&&req.method==='GET'){try{accessSync(env.GW_SYNC_DATA_DIR,constants.W_OK|constants.R_OK);json(200,{ok:true,service:'gulf-wing-inbox'});}catch{json(503,{ok:false});}req.resume();return;}
-  const action=route==='/api/integrations/gulf-wing/handshake'?'handshake':route==='/api/integrations/gulf-wing/events'?'events':null;
+  const action=route==='/api/integrations/gulf-wing/handshake'?'handshake':route==='/api/integrations/gulf-wing/events'?'events':route==='/api/integrations/gulf-wing/inbox'?'inbox':null;
   if(!action){json(404,{error:'Not found'});req.resume();return;}
   if(req.method!=='POST'){json(405,{error:'POST required'});req.resume();return;}
   const headers=new Headers();for(const [name,value]of Object.entries(req.headers))if(value!==undefined)headers.set(name,Array.isArray(value)?value.join(','):value);

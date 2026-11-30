@@ -12,11 +12,11 @@ test('dedicated host validates configuration before opening a listener',()=>{
 });
 test('dedicated HTTP inbox exposes no Controller routes and preserves signed idempotent events after restart',async()=>{
  const dir=mkdtempSync(path.join(tmpdir(),'gw-dedicated-inbox-')),key=randomBytes(32).toString('hex');
- const env={GULF_WING_COMPANY_ID:'fixture-company',GULF_WING_INTEGRATION_KEY:key,GW_SYNC_DATA_DIR:dir};let server;
+ const env={GULF_WING_INBOX_READ_KEY:'cd'.repeat(32),GULF_WING_COMPANY_ID:'fixture-company',GULF_WING_INTEGRATION_KEY:key,GW_SYNC_DATA_DIR:dir};let server;
  const start=async()=>{server=createReceiverServer({env});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));return 'http://127.0.0.1:'+server.address().port};
  try{
   let base=await start();assert.equal((await fetch(base+'/healthz')).status,200);
-  for(const route of ['/','/api/sync/session','/api/sync/workspace','/api/integrations/gulf-wing/inbox'])assert.equal((await fetch(base+route)).status,404);
+  for(const route of ['/','/api/sync/session','/api/sync/workspace'])assert.equal((await fetch(base+route)).status,404);
   const event={version:1,companyId:env.GULF_WING_COMPANY_ID,eventId:'fixture-event',eventType:'job.approved',jobId:'fixture-job',occurredAt:new Date().toISOString()};
   async function send(extra={}){const body=JSON.stringify(event),stamp=String(Math.floor(Date.now()/1000)),signature=createHmac('sha256',Buffer.from(key,'hex')).update(stamp+'.'+body).digest('hex');return fetch(base+'/api/integrations/gulf-wing/events',{method:'POST',headers:{'Content-Type':'application/json','x-gw-timestamp':stamp,'x-gw-signature':signature,...extra},body});}
   assert.equal((await send({origin:'https://browser.invalid'})).status,403);
@@ -25,5 +25,10 @@ test('dedicated HTTP inbox exposes no Controller routes and preserves signed ide
   await new Promise(resolve=>server.close(resolve));server=null;base=await start();
   assert.equal((await (await send()).json()).duplicate,true);assert.equal(readGulfWingInbox({env}).length,1);
   assert.equal((await fetch(base+'/api/integrations/gulf-wing/events')).status,405);
+  assert.equal((await fetch(base+'/api/integrations/gulf-wing/inbox')).status,405);
+  const raw=JSON.stringify({version:1,companyId:env.GULF_WING_COMPANY_ID,nonce:'ef'.repeat(16)}),stamp=String(Math.floor(Date.now()/1000));
+  const signed=createHmac('sha256',Buffer.from(env.GULF_WING_INBOX_READ_KEY,'hex')).update(stamp+'.'+raw).digest('hex');
+  const read=await fetch(base+'/api/integrations/gulf-wing/inbox',{method:'POST',headers:{'content-type':'application/json','x-gw-timestamp':stamp,'x-gw-signature':signed},body:raw});
+  assert.equal(read.status,200);assert.equal((await read.json()).events.length,1);
  }finally{if(server)await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});}
 });

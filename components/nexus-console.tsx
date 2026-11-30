@@ -13,6 +13,7 @@ import { toolInventory } from "@/lib/tool-inventory";
 import NexusAgentActivity from "./nexus-agent-activity";
 import type { ProviderStatus } from "@/lib/agent-router";
 import NexusBusiness from "./nexus-business";
+import GulfWingInbox from "./gulf-wing-inbox";
 import KnowledgeImport from "./knowledge-import";
 import NexusFoundation from "./nexus-foundation";
 import GoogleCalendar from "./google-calendar";
@@ -188,7 +189,12 @@ export default function NexusConsole() {
       {tab === "Gemini Public" && <GeminiPublic disabled={disabled} />}
       {tab === "Foundation" && <NexusFoundation disabled={disabled} />}
       {tab === "Daily brief" && <DailyBrief disabled={disabled} />}
-      {tab === "Co-hosting" && <NexusBusiness disabled={disabled} />}
+      {tab === "Co-hosting" && (
+        <>
+          <NexusBusiness disabled={disabled} />
+          <GulfWingInbox disabled={disabled} />
+        </>
+      )}
       {tab === "Marketing" && <NexusBusiness marketing disabled={disabled} />}
       {tab === "Connections" && (
         <section className="nexus-card">

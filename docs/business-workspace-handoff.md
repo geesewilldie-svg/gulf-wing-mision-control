@@ -1,0 +1,45 @@
+# Resume Gulf Wing development in the Business workspace
+
+Prepared November 30, 2026. Finish the active update in the existing session, then start the next phase in the intended ChatGPT Business workspace. This note contains no credentials. Do not merge/delete a personal workspace or assume chats, projects, tools, environments or plan limits automatically transfer. Confirm Business workspace membership, available Codex features/limits and repository connections in that account. Chat subscriptions, API use and app hosting are separate concerns; no plan-specific allowance has been verified here.
+
+## Sources of truth
+
+- Nexus: https://github.com/geesewilldie-svg/gulf-wing-mision-control, active branch `feat/nexus-agent-router`. Read root AGENTS.md and docs/nexus-layout-spacing.md. Pull the latest branch and inspect its actual commit before editing.
+- Employee platform: https://github.com/geesewilldie-svg/gulf-wing-cohosting, staged branch `codex/coordinated-launch-preparation` (inspected at `3e6bede`), pilot branch `codex/gulf-wing-service-platform`.
+- Employee code under `platform`. Begin with platform/docs/NEXUS_INTEGRATION.md, platform/server/nexus.mjs, platform/scripts/check-nexus-pair.mjs, platform/docs/BUILD_STATUS.md and launch/COORDINATED_RELEASE.md.
+- Nexus integration: docs/gulf-wing-app-integration.md and docs/gulf-wing-receiver-deployment.md. The original receiver branch `codex/gulf-wing-app-integration` is incorporated into the active Nexus branch; do not revert to the older branch and discard subsequent work.
+
+## Gulf Wing Co-hosting employee/business app project
+
+- Repository: https://github.com/geesewilldie-svg/gulf-wing-cohosting
+- Workspace used here: `/workspace/gulf-wing-cohosting`; application code: `/workspace/gulf-wing-cohosting/platform`. These paths may need a fresh clone in Business.
+- Deployed pilot branch reported by owner: `codex/gulf-wing-service-platform`.
+- Latest staged launch-preparation branch inspected: `codex/coordinated-launch-preparation` at `3e6bede`. Staging and deployed pilot are distinct; do not deploy staged launch changes automatically.
+- Pilot backend: https://gulf-wing-cohosting.onrender.com . Latest read-only health/readiness/anonymous-access probes from this environment could not confirm connectivity; do not treat that as proof of an outage or current deployment state.
+- Architecture reported in the other project and supported by source documentation: Render backend, PostgreSQL business records and private Amazon S3 job photos; management/customer web portals plus Android/iPhone worker source.
+- Field workflow: checklist changes/photos can be captured offline and synchronized after reconnecting; timers, submission and verification require connectivity. Physical-device acceptance of camera/offline/restart/timer/submission/review remains incomplete according to the inspected build status.
+- Source documentation reports implemented assignments, job checklists/evidence submission, manager approval/rework, property corrections, time corrections/reapproval, immutable payroll CSV handoff, tutorials and Stripe sandbox adapters. These are source/test milestones, not current live financial or production readiness claims.
+- Remaining launch work includes real-device acceptance and signed distribution, live finance/payroll provider work and reconciliation, scheduled offsite database/photo protection and recovery acceptance, support/privacy/deletion operations, hosted Nexus delivery/read acceptance and legal/business readiness. Read `platform/docs/BUILD_STATUS.md`, `platform/docs/LAUNCH_HANDOFF.md` and `launch/COORDINATED_RELEASE.md` for exact current evidence; recheck them before release.
+- Platform install/test commands are in `platform/package.json` and server-specific scripts in `platform/server/package.json`. The dependencies installed here were server-only for synthetic integration testing. Do not run real business workflows using seeded fixture credentials.
+- Cross-project contract command from the employee application directory: `node scripts/check-nexus-pair.mjs /path/to/gulf-wing-mision-control/lib/server/gulf-wing-integration.ts`. It generates disposable data/keys and uses in-process transport; no hosted connectivity is established by passing it.
+- Owner's stated launch priority is Gulf Wing Co-hosting and its employee app integrated with Nexus, with other Nexus architecture continuing separately. Preserve the existing authoritative cloud backend instead of creating a competing copy of jobs, properties, time records or photos.
+
+## Current boundary
+
+Employee Render/PostgreSQL/private S3 remains authoritative for company operations. Nexus runs on the owner's Windows laptop; cloud execution cannot operate that laptop. The signed sender sends only allowlisted event summaries manually through manager Verify and sync. Its durable queue handles ambiguous acknowledgement retries. Nexus receives separate SQLite inbox history and now offers explicit local/cloud history reading. Cloud reads need a distinct service read key; sender/write secrets never grant inbox reading. No full business API/job-control integration, customer tenant isolation or autonomous operational execution is implied.
+
+The current update passed build/TypeScript, 12 desktop/phone checks, eight receiver/HTTP checks and original synthetic sender/receiver lost-ack contract. Hosted pilot probes were unavailable from this environment. Actual receiver hosting, service secrets, persistent disk/backup and intended laptop UI visibility remain unverified. Existing Windows updater success proves build/start, not those live outcomes.
+
+## Next phase
+
+1. Inspect latest source and environment; do not assume the old cloud filesystem or credentials exist in the new session.
+2. Establish the intended always-on receiver host and persistent data/backup, using secure provider access. No paid resource or live deployment was performed by this update.
+3. Configure matching company/write credentials on sender+receiver and separate read credentials on receiver+laptop, directly in secure service configuration. Never request secrets in chat or commit them. Do not reuse Controller pairing/workspace cookies or customer/worker sessions.
+4. Exercise explicitly approved synthetic hosted handshake/event/read, restart recovery, duplicate retry and revocation. Confirm receipts in Nexus Co-hosting. Keep employee operations independent when Nexus is offline.
+5. Then scope real authorized employee-backend API controls for jobs/properties; keep authoritative records there. Finish launch-critical acceptance before expanding the larger architecture.
+
+The owner authorized implementation, fixes, testing and normal feature-branch publication with minimal interruptions. Do not infer authority to send messages, activate ads, process payments, launch publicly or silently migrate/delete workspace data. Do not spawn agents unless explicitly requested or required by applicable instructions. Preserve local AI/voice preferences and consistent desktop/phone spacing. See docs/nexus-completion-estimate.md for the approximate whole-architecture estimate; successful updates do not increase that percentage automatically.
+
+## Suggested opening message
+
+“Resume the Gulf Wing build from docs/business-workspace-handoff.md on feat/nexus-agent-router. Inspect both repositories and current deployment evidence. Continue the co-hosting signed inbox integration and production acceptance, keeping the employee backend authoritative and all service keys in secure host configuration. Do not assume previous sessions/tools or live deployment success.”
