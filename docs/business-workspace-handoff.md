@@ -2,6 +2,14 @@
 
 Prepared November 30, 2026. Finish the active update in the existing session, then start the next phase in the intended ChatGPT Business workspace. This note contains no credentials. Do not merge/delete a personal workspace or assume chats, projects, tools, environments or plan limits automatically transfer. Confirm Business workspace membership, available Codex features/limits and repository connections in that account. Chat subscriptions, API use and app hosting are separate concerns; no plan-specific allowance has been verified here.
 
+## New executive priority — November 30, 2026
+
+The owner's commercial-cleaning directive supersedes the older Nexus-first next-phase ordering below. Primary track is a standalone subscription cleaning/turnover product under the specified Gulf Wing Technologies LLC ownership (legal status not verified), first operational customer Gulf Wing Co-hosting. Nexus remains optional secondary development. Do not wait for Nexus completion or spend on infrastructure, deploy production, activate billing or run destructive migrations without approval.
+
+Employee repository work now continues on `codex/cleaning-saas-foundation`, first foundation commit `f03fb90`. Start with `commercial/EXECUTIVE_DIRECTIVE_2026-11-30.md`, `commercial/READINESS_ASSESSMENT.md`, `commercial/BACKLOG.md`, `commercial/CHANGELOG.md` and `commercial/PRICING_AND_MARKET_ENTRY.md`. The prior staged/pilot branches remain unchanged. Initial increment adds opt-in company/deployment database binding and separate photo namespaces; this is not complete shared SaaS tenancy. Full isolated suite: 118 passed/3 infrastructure-dependent skips; separate verified-TLS PostgreSQL/security fixture: 5 passed/zero skips, covering the database scenarios. No production resources changed.
+
+The pricing/timeline proposals are internal hypotheses, not approved offers or current competitor quotes. Distinguish fast employee-workflow improvements/internal pilots from the full external-company subscription product. Current competitor pages were inaccessible; no comparative performance or willingness-to-pay proof exists. Preserve the standalone business backend and prioritize company isolation, property playbooks, durable video documentation and integrated operational communications in that order, with field acceptance gates.
+
 ## Sources of truth
 
 - Nexus: https://github.com/geesewilldie-svg/gulf-wing-mision-control, active branch `feat/nexus-agent-router`. Read root AGENTS.md and docs/nexus-layout-spacing.md. Pull the latest branch and inspect its actual commit before editing.
