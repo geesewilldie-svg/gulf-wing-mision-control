@@ -104,3 +104,83 @@ test("same-weekday catch-up boundary follows DST timezone offsets and skips week
   expect(morningDue(settings, new Date("2026-11-02T10:00:00Z"))).toBe(true);
   expect(morningDue(settings, new Date("2026-11-08T15:00:00Z"))).toBe(false);
 });
+
+test("legacy latest brief is bounded, projected and adopted without recomposition", async () =>
+  isolated(async (dir) => {
+    const file = path.join(dir, "morning-brief.json");
+    await fs.writeFile(
+      file,
+      JSON.stringify({ ...brief, unexpected: "omit this" }),
+    );
+    expect(await readMorning(new Date("2026-11-09T14:00:00Z"))).toEqual(brief);
+    await fs.writeFile(
+      path.join(dir, "daily-brief.json"),
+      JSON.stringify({
+        ...defaultBriefSettings(),
+        enabled: true,
+        timezone: brief.timezone,
+      }),
+    );
+    expect(await buildMorning(new Date("2026-11-09T14:00:00Z"))).toEqual(brief);
+    expect(await readMorningSnapshot(brief.date, brief.timezone)).toEqual(
+      brief,
+    );
+  }));
+
+test("invalid and oversized legacy data stays intact and is never adopted", async () =>
+  isolated(async (dir) => {
+    const file = path.join(dir, "morning-brief.json");
+    await fs.writeFile(
+      path.join(dir, "daily-brief.json"),
+      JSON.stringify({
+        ...defaultBriefSettings(),
+        enabled: true,
+        timezone: brief.timezone,
+      }),
+    );
+    for (const content of [
+      "not json",
+      JSON.stringify({ ...brief, sources: null }),
+      JSON.stringify({ ...brief, generatedAt: "invalid" }),
+      JSON.stringify({ ...brief, date: "2026-02-30" }),
+      JSON.stringify({ ...brief, timezone: "invalid/timezone" }),
+      JSON.stringify({ ...brief, late: "yes" }),
+      " ".repeat(300001),
+    ]) {
+      await fs.writeFile(file, content);
+      await expect(
+        readMorning(new Date("2026-11-09T14:00:00Z")),
+      ).rejects.toMatchObject({ status: 503 });
+      await expect(
+        buildMorning(new Date("2026-11-09T14:00:00Z")),
+      ).rejects.toMatchObject({ status: 503 });
+      expect(await fs.readFile(file, "utf8")).toBe(content);
+      expect(await readMorningSnapshot(brief.date, brief.timezone)).toBeNull();
+    }
+  }));
+
+test("legacy symlinks are refused while a valid dated snapshot survives corrupt latest data", async () =>
+  isolated(async (dir) => {
+    const file = path.join(dir, "morning-brief.json"),
+      target = path.join(dir, "other.json");
+    await fs.writeFile(target, JSON.stringify(brief));
+    await fs.symlink(target, file);
+    await expect(
+      readMorning(new Date("2026-11-09T14:00:00Z")),
+    ).rejects.toMatchObject({ status: 503 });
+    expect((await fs.lstat(file)).isSymbolicLink()).toBe(true);
+    await fs.unlink(file);
+    await fs.writeFile(file, "corrupt latest");
+    await fs.writeFile(
+      path.join(dir, "daily-brief.json"),
+      JSON.stringify({
+        ...defaultBriefSettings(),
+        enabled: true,
+        timezone: brief.timezone,
+      }),
+    );
+    await publishMorningSnapshot(brief);
+    expect(await readMorning(new Date("2026-11-09T14:00:00Z"))).toEqual(brief);
+    expect(await buildMorning(new Date("2026-11-09T14:00:00Z"))).toEqual(brief);
+    expect(await fs.readFile(file, "utf8")).toBe("corrupt latest");
+  }));

@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { briefFile } from "./brief-store";
 import { SyncError } from "./sync-store";
+import { morningBriefSelection } from "../morning-brief-selection";
 import type { MorningBrief } from "./morning-brief";
 const directory = () =>
   path.join(path.dirname(briefFile()), "morning-brief-snapshots");
@@ -21,6 +22,7 @@ function filename(date: string, timezone: string) {
   );
 }
 function project(value: any, date: string, timezone: string): MorningBrief {
+  morningBriefSelection(value?.date, value?.timezone);
   if (
     value?.version !== 1 ||
     value.date !== date ||
@@ -50,12 +52,21 @@ export async function readMorningSnapshot(
   date: string,
   timezone: string,
 ): Promise<MorningBrief | null> {
+  return readSavedMorningFile(filename(date, timezone), directory(), {
+    date,
+    timezone,
+  });
+}
+export async function readSavedMorningFile(
+  file: string,
+  parent: string,
+  identity?: { date: string; timezone: string },
+): Promise<MorningBrief | null> {
   let handle;
   try {
-    const dir = await fs.lstat(directory());
+    const dir = await fs.lstat(/* turbopackIgnore: true */ parent);
     if (!dir.isDirectory() || dir.isSymbolicLink()) throw Error();
-    const file = filename(date, timezone),
-      before = await fs.lstat(/* turbopackIgnore: true */ file);
+    const before = await fs.lstat(/* turbopackIgnore: true */ file);
     if (!before.isFile() || before.isSymbolicLink() || before.size > 300000)
       throw Error();
     handle = await fs.open(/* turbopackIgnore: true */ file, "r");
@@ -81,16 +92,19 @@ export async function readMorningSnapshot(
       current.mtimeMs !== before.mtimeMs
     )
       throw Error();
+    const value = JSON.parse(
+      buffer.subarray(0, read.bytesRead).toString("utf8"),
+    );
     return project(
-      JSON.parse(buffer.subarray(0, read.bytesRead).toString("utf8")),
-      date,
-      timezone,
+      value,
+      identity?.date ?? value?.date,
+      identity?.timezone ?? value?.timezone,
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw new SyncError(
       503,
-      "The dated morning brief cannot be read. Existing snapshots were preserved.",
+      "The saved morning brief cannot be read. Existing data was preserved.",
     );
   } finally {
     await handle?.close().catch(() => {});

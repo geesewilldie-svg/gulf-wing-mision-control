@@ -992,3 +992,10 @@ Validation: production build, TypeScript and all 22 selected desktop/phone morni
 The Daily brief tab now opens an existing morning snapshot by exact date and timezone through a controller-only read endpoint. Selection changes and clearing remove stale results; saved text and sources render inertly with historical context. Missing dates do not generate a brief. Reading a snapshot does not refresh Calendar, invoke models, speak or change acknowledgement. Desktop and phone controls follow the shared spacing rules.
 
 Validation: production build, TypeScript and all 22 selected desktop/phone morning snapshot, scheduler, access and spacing checks passed. Coverage includes actual-date validation, duplicate/extra query rejection, exact retained retrieval, missing snapshots, explicit-only reading, inert text and stale-result clearing. Populated desktop/phone screenshots were reviewed. Native Windows acceptance remains separate. See `docs/morning-brief.md`.
+
+
+### Daily reliability: bounded compatibility brief reads — November 30, 2026
+
+The compatibility latest morning brief now shares the dated snapshot bounded regular-file/identity reader and projects only validated known fields. Actual calendar dates and IANA timezones are required before adoption. Invalid, oversized or symlinked latest files remain intact and unavailable; a valid dated current-day snapshot still takes precedence over corrupt latest data. No scheduling, source access, delivery or UI behavior was added.
+
+Validation: production build, TypeScript and all 24 selected desktop/phone snapshot, morning API and saved-view checks passed. New regressions verify valid legacy adoption without recomposition, unknown-field removal, malformed fields/dates/timezones, oversized data preservation, symlink refusal and dated recovery despite corrupt latest data. Native Windows file-lock/installation acceptance remains separate. See `docs/morning-brief.md`.

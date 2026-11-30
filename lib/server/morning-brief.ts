@@ -1,5 +1,6 @@
 import {
   readMorningSnapshot,
+  readSavedMorningFile,
   publishMorningSnapshot,
 } from "./morning-brief-snapshot";
 import { promises as fs } from "node:fs";
@@ -10,7 +11,6 @@ import { loadBriefSettings, briefFile } from "./brief-store";
 import { loadBusiness } from "./business-store";
 import { loadOperations } from "./venture-store";
 import { googleEvents } from "./google-calendar";
-import { SyncError } from "./sync-store";
 export type MorningBrief = {
   version: 1;
   date: string;
@@ -30,23 +30,8 @@ export function morningDue(s: BriefSettings, now: Date) {
   return s.enabled && !["Sat", "Sun"].includes(p.weekday) && p.time >= "05:00";
 }
 async function readLegacyMorning(): Promise<MorningBrief | null> {
-  try {
-    const value = JSON.parse(await fs.readFile(location(), "utf8"));
-    if (
-      value.version !== 1 ||
-      typeof value.text !== "string" ||
-      typeof value.date !== "string" ||
-      typeof value.timezone !== "string"
-    )
-      throw Error();
-    return value;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw new SyncError(
-      503,
-      "Saved brief cannot be read. Existing data is preserved.",
-    );
-  }
+  const file = location();
+  return readSavedMorningFile(file, path.dirname(file));
 }
 export async function readMorning(
   now = new Date(),
