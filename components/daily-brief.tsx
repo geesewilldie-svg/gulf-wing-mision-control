@@ -1,4 +1,5 @@
 "use client";
+import SavedMorningBrief from "./saved-morning-brief";
 import { useEffect, useState } from "react";
 import GoogleCalendar from "./google-calendar";
 import { composeBrief, type BriefSettings } from "@/lib/daily-brief";
@@ -49,6 +50,9 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
     <section className="glass-panel" aria-label="Daily brief and real tasks">
       <h2>Daily brief · real tasks</h2>
       <GoogleCalendar disabled={disabled} />
+      {settings && (
+        <SavedMorningBrief disabled={disabled} timezone={settings.timezone} />
+      )}
       <p>
         Target: weekdays at 5 a.m., with a Monday–Sunday view on Mondays. Google
         Connect Google below for calendar events. Email delivery is not

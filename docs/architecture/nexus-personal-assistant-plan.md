@@ -643,3 +643,5 @@ Public-path verification/reporting: compatible-runtime preflight passed for an e
 DNS diagnosis continuity: unavailable observations now project bounded refusal/timeout/name-not-found/coverage categories into source/offline errors without returning raw resolver details or accepting partial answers. Public-example queries here returned ECONNREFUSED for both families; resolver configuration and owner-native readiness are unchanged. See `../nexus-rea-target-dns.md`.
 
 Daily reliability continuation: morning briefs now retain immutable exact-date/timezone snapshots with create-only publication, current-day reads, legacy adoption and timezone round-trip recovery. Existing scheduling/delivery authority is unchanged; this is not distributed scheduling or exactly-once device delivery. See `../morning-brief.md`.
+
+Daily reliability review: the Daily brief tab now opens an exact saved date/timezone through a controller-only read route, without generation, Calendar refresh or speech/acknowledgement changes. Historical private text is labelled and selector edits clear stale results. See `../morning-brief.md`.
