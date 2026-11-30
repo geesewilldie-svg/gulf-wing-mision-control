@@ -4,6 +4,7 @@ services:
   - type: web
     name: gulf-wing-nexus-inbox
     runtime: docker
+    branch: feat/nexus-agent-router
     dockerfilePath: ./Dockerfile.gulf-wing-receiver
     dockerContext: .
     plan: starter
@@ -16,6 +17,8 @@ services:
       - key: GULF_WING_COMPANY_ID
         value: gulf-wing-cohosting
       - key: GULF_WING_INTEGRATION_KEY
+        sync: false
+      - key: GULF_WING_INBOX_READ_KEY
         sync: false
     disk:
       name: gulf-wing-inbox

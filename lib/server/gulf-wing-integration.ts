@@ -1,9 +1,17 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { chmodSync, existsSync, mkdirSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
 
 const MAX_BYTES = 16 * 1024;
+const INBOX_FILENAME = "gulf-wing-integration.sqlite";
 const TYPES = new Set([
   "job.assigned",
   "job.submitted",
@@ -51,7 +59,7 @@ function settings(env: NodeJS.ProcessEnv) {
 }
 function database(dataDir: string) {
   mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  const filename = path.join(dataDir, "gulf-wing-integration.sqlite");
+  const filename = path.join(dataDir, INBOX_FILENAME);
   const db = new DatabaseSync(filename);
   chmodSync(filename, 0o600);
   db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
@@ -61,6 +69,24 @@ function database(dataDir: string) {
       PRIMARY KEY (company_id,event_id)
     );`);
   return db;
+}
+
+export function checkGulfWingInboxStorage(dataDir: string) {
+  if (!statSync(dataDir).isDirectory()) throw new Error("Invalid inbox directory");
+  accessSync(dataDir, constants.R_OK | constants.W_OK | constants.X_OK);
+  const filename = path.join(dataDir, INBOX_FILENAME);
+  const file = statSync(filename, { throwIfNoEntry: false });
+  if (!file) return;
+  if (!file.isFile()) throw new Error("Invalid inbox database file");
+  accessSync(filename, constants.R_OK | constants.W_OK);
+  const db = new DatabaseSync(filename, { readOnly: true, timeout: 1000 });
+  try {
+    db.prepare(
+      "SELECT company_id, event_id, digest, payload, received_at FROM gulf_wing_events LIMIT 1",
+    ).get();
+  } finally {
+    db.close();
+  }
 }
 async function rawBody(request: Request): Promise<Buffer> {
   const length = request.headers.get("content-length");
@@ -298,7 +324,7 @@ export function readGulfWingInbox({
   if (!config) fail(503, "Gulf Wing integration is not configured");
   const filename = path.join(
     dataDir || env.GW_SYNC_DATA_DIR || path.join(process.cwd(), ".gulf-wing"),
-    "gulf-wing-integration.sqlite",
+    INBOX_FILENAME,
   );
   if (!existsSync(filename)) return [];
   const db = new DatabaseSync(filename, { readOnly: true });
