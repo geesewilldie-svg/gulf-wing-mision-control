@@ -13,7 +13,7 @@ All other paths, including Controller pairing/workspace routes and the Mission C
 
 Use the existing Next.js receiver on the actual Nexus host, or deploy this small inbox component on a dedicated HTTPS service. If the Mission Control operator needs the same local inbox, run it with the intended shared persistent `GW_SYNC_DATA_DIR` on that host. A separate cloud instance does not automatically synchronize its SQLite file into a laptop's Mission Control UI. Its operator can inspect it with the local CLI on that service. Do not claim a connected operating-system UI merely because the component is hosted.
 
-`deploy/render-gulf-wing-receiver.yaml` prepares a paid Render service and persistent disk and targets `feat/nexus-agent-router`. Review the service and disk charges before applying the blueprint. The Docker image copies only the receiver, its small HTTP host and the local operator inspection script. The dedicated Docker ignore file keeps other workspace/source credentials out of that build context. It installs no npm dependencies and runs as the node user on Node 24.
+`deploy/render-gulf-wing-receiver.yaml` prepares a paid Render service and persistent disk and targets `feat/nexus-agent-router`. Review the service and disk charges before applying the blueprint. The Docker image copies the receiver, its small HTTP host and the local operator inspection and backup scripts. The dedicated Docker ignore file keeps other workspace/source credentials out of that build context. It installs no npm dependencies and runs as the node user on Node 24.
 
 Configure these in that service's secure environment settings:
 
@@ -27,7 +27,18 @@ After the actual public URL exists, configure the Gulf Wing application host wit
 
 Use an isolated sender or confirm its queue contains only approved synthetic events before using **Integrations → Verify and sync**. Confirm the event ID in the intended inbox using `node scripts/gulf-wing-inbox.mjs` on the service host and **Read employee app inbox** in laptop Nexus. Check the same event ID after a receiver restart and verify that retransmission yields one receipt. Verify key revocation before enabling real business delivery.
 
-Use a SQLite online backup or a coordinated stopped-service backup. With the service running in WAL mode, copying just the main database file can miss committed receipts. Keep backups in approved private off-disk storage and test a restore in an isolated directory. Read the synthetic receipt from the restored inbox and reconcile its ID with the sender before depending on the backup plan.
+## Back up and rehearse recovery
+
+Run the operator commands on the inbox host, with `GW_SYNC_DATA_DIR` pointing to the live inbox. Use a private, writable destination outside the live inbox directory on a filesystem that supports hard links.
+
+```sh
+node scripts/gulf-wing-inbox-backup.mjs backup /private/backups/gulf-wing-inbox-2026-11-30.sqlite
+node scripts/gulf-wing-inbox-backup.mjs verify /private/backups/gulf-wing-inbox-2026-11-30.sqlite
+```
+
+The command uses SQLite's online backup API so committed receipts in the write-ahead log (WAL) are captured even while the receiver is running. It validates the standalone SQLite file and expected inbox columns, then publishes it only if the destination is new. The command needs filesystem access to the inbox and backup directory. It uses no service keys and prints no receipt data.
+
+Store a private copy off the receiver disk. To rehearse recovery, verify the archive and copy it into a fresh private directory with the name `gulf-wing-integration.sqlite`. Point an isolated receiver or the inbox inspection command at that directory. Reconcile a known synthetic receipt ID with the sender, then replay the same synthetic event against the isolated receiver and confirm it reports a duplicate. Keep the live database and its WAL files intact during the rehearsal. Backup scheduling, off-disk retention and provider restore acceptance are separate deployment steps.
 
 ## Executed checks
 

@@ -11,7 +11,7 @@ import {
 import path from "node:path";
 
 const MAX_BYTES = 16 * 1024;
-const INBOX_FILENAME = "gulf-wing-integration.sqlite";
+export const INBOX_FILENAME = "gulf-wing-integration.sqlite";
 const TYPES = new Set([
   "job.assigned",
   "job.submitted",

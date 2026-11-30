@@ -33,8 +33,8 @@ The current update passed build/TypeScript, 12 desktop/phone checks, eight recei
 ## Next phase
 
 1. Inspect latest source and environment; do not assume the old cloud filesystem or credentials exist in the new session.
-2. Establish the intended always-on receiver host and persistent data/backup, using secure provider access. No paid resource or live deployment was performed by this update.
-3. Configure matching company/write credentials on sender+receiver and separate read credentials on receiver+laptop, directly in secure service configuration. Never request secrets in chat or commit them. Do not reuse Controller pairing/workspace cookies or customer/worker sessions.
+2. Continue local and no-cost launch preparation. The owner is deferring paid hosting until the rest of the launch is ready. The dedicated Render Blueprint is unapplied and automatic syncing is disabled. Use the [offline inbox recovery procedure](gulf-wing-receiver-deployment.md#back-up-and-rehearse-recovery) to validate the backup path before scheduling or deploying it.
+3. When the owner approves hosting, establish the always-on receiver and persistent storage. Configure matching company/write credentials on sender+receiver and separate read credentials on receiver+laptop, directly in secure service configuration. Never request secrets in chat or commit them. Do not reuse Controller pairing/workspace cookies or customer/worker sessions.
 4. Exercise explicitly approved synthetic hosted handshake/event/read, restart recovery, duplicate retry and revocation. Confirm receipts in Nexus Co-hosting. Keep employee operations independent when Nexus is offline.
 5. Then scope real authorized employee-backend API controls for jobs/properties; keep authoritative records there. Finish launch-critical acceptance before expanding the larger architecture.
 

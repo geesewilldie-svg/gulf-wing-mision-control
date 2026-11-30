@@ -6,3 +6,4 @@
 !scripts/
 !scripts/gulf-wing-receiver-server.mjs
 !scripts/gulf-wing-inbox.mjs
+!scripts/gulf-wing-inbox-backup.mjs
