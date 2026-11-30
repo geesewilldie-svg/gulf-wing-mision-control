@@ -44,3 +44,27 @@ Never rotate the company ID/key while an ambiguous sender request is unresolved.
 ## Dedicated deployment option
 
 A small signed-inbox HTTP host and a Render deployment blueprint are now available without exposing Controller routes. See [receiver deployment](gulf-wing-receiver-deployment.md) for the exact boundary, local validation and remaining hosting/operator-inbox acceptance. No cloud deployment or laptop inbox synchronization is established by those files.
+
+## Active Nexus build reconciliation — November 30, 2026
+
+The receiver and dedicated host from `codex/gulf-wing-app-integration` (source commits `d8d2ec5` and `28f667e`) are now included in the active `feat/nexus-agent-router` build. This closes the branch mismatch; it does not configure or deploy an integration. The separate employee repository was inspected at staged launch commit `3e6bede` on `codex/coordinated-launch-preparation`; its deployed pilot branch remains `codex/gulf-wing-service-platform`. Staged source is not evidence of the currently deployed version.
+
+The employee backend remains authoritative. The current API is a manager-triggered, one-way minimal event sender with a durable queue and signed acknowledgement. It does not expose full properties/jobs/timesheets to Nexus, allow Nexus to assign jobs, mirror company records or bind a cloud inbox to the laptop workspace. Those require additional explicitly scoped APIs and authorization; do not implement them by reusing Controller workspace sync.
+
+### Current acceptance evidence
+
+- Eight receiver/dedicated-host tests passed: signed boundaries, strict payloads, separate persistence, duplicates/conflicts and restart behavior.
+- Five employee sender tests passed: role/origin checks, exact retry payloads, pending-configuration protection, concurrency and revoked-session handling.
+- The supplied `platform/scripts/check-nexus-pair.mjs` passed against this active receiver: actual synthetic job workflows, six allowlisted events, deliberate acknowledgement loss after commit and duplicate-safe retry. Disposable generated credentials/data were used; transport was in-process, not hosted HTTPS.
+- Current Nexus production build and TypeScript passed.
+- The supplied read-only public health/readiness/anonymous-access probes could not confirm the Render pilot from this environment. No credentials, live events or business data were sent. This is an unavailable observation here, not evidence that the pilot itself is down.
+
+### Remaining operational boundary
+
+1. Choose the intended operator inbox: the laptop-local receiver or a dedicated always-on cloud inbox. A separate cloud disk will not appear automatically in laptop Mission Control. The latter needs a separately authenticated read integration/UI before claiming workspace visibility.
+2. Provision/review the receiver host, HTTPS reachability, persistent disk, backup/restore and monitoring. The existing blueprint is preparation; no Render management connection is available in this task. No paid resources were created.
+3. Configure matching dedicated company/key settings directly in both service secret stores. No keys are requested in chat, logged or committed.
+4. Verify signed hosted handshake, an explicitly approved synthetic event in the intended operator inbox, restart persistence, lost-ack retry and revocation. A handshake alone does not establish durable storage.
+5. Keep the employee app operational independently of Nexus and preserve pending events during receiver outages. Current sync is manual; there is no background delivery worker.
+
+Do not mark the integration connected, production-ready or fully bidirectional based on these local tests.

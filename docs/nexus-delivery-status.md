@@ -999,3 +999,10 @@ Validation: production build, TypeScript and all 22 selected desktop/phone morni
 The compatibility latest morning brief now shares the dated snapshot bounded regular-file/identity reader and projects only validated known fields. Actual calendar dates and IANA timezones are required before adoption. Invalid, oversized or symlinked latest files remain intact and unavailable; a valid dated current-day snapshot still takes precedence over corrupt latest data. No scheduling, source access, delivery or UI behavior was added.
 
 Validation: production build, TypeScript and all 24 selected desktop/phone snapshot, morning API and saved-view checks passed. New regressions verify valid legacy adoption without recomposition, unknown-field removal, malformed fields/dates/timezones, oversized data preservation, symlink refusal and dated recovery despite corrupt latest data. Native Windows file-lock/installation acceptance remains separate. See `docs/morning-brief.md`.
+
+
+### Co-hosting dedicated receiver reconciled into active build — November 30, 2026
+
+Inspected the employee staged launch repository, its dedicated sender/contract runner and release boundaries. Incorporated the existing signed receiver and minimal deployment host from the separate integration branch into the active Nexus branch. Dedicated machine authentication stays separate from Controller pairing, employee/customer sessions and workspace sync; event receipts remain in their separate SQLite inbox. No existing company workspace is overwritten or treated as a job mirror.
+
+Validation: eight receiver/HTTP host checks, five sender checks and the real cross-repository synthetic six-event/lost-ack contract check passed. Current production build and TypeScript passed. Public pilot probes could not confirm reachability here. No live integration credentials, paid host deployment, live business transfer, automatic sync or intended-workspace visibility were established. See `docs/gulf-wing-app-integration.md` for the concrete remaining hosted acceptance and operator-inbox decisions.
