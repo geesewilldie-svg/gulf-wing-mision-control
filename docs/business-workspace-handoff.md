@@ -2,7 +2,13 @@
 
 Prepared November 30, 2026. Finish the active update in the existing session, then start the next phase in the intended ChatGPT Business workspace. This note contains no credentials. Do not merge/delete a personal workspace or assume chats, projects, tools, environments or plan limits automatically transfer. Confirm Business workspace membership, available Codex features/limits and repository connections in that account. Chat subscriptions, API use and app hosting are separate concerns; no plan-specific allowance has been verified here.
 
-## Latest workspace increment — December 1, 2026
+## Latest company setup increment — December 2, 2026
+
+Turnovers `codex/cleaning-saas-foundation` now includes `8ba7ded`: scoped company-bound manager display setup (name, public support email, default scheduling zone), visible company context, future report-name snapshots and new scheduling defaults. Existing reports/times remain unchanged. Identity/domains/service keys and role grants are not editable; unbound pilot conversion, stale writes and corrupt/foreign/colliding retained records are refused. The guide links existing staff/customer invitation and property/service tools, not a new provisioning/admin console. See `platform/docs/COMPANY_SETUP.md` and `commercial/CURRENT_RELEASE.md` in the employee repo.
+
+Validation: final web build, 131 app tests (4 infrastructure skips), separate 6-check PostgreSQL/security run with independent-instance profile races/restart, all 12 browser workflows, final phone form review and optional synthetic Nexus contract passed. Audit events retain display-field before/after data without forwarding it through Nexus. Support contact is text, not email delivery. Expanded company-owner/dispatcher/supervisor/platform-admin roles, logo setup, provisioning and verified practice remain pending. No production/private credentials/paid service/billing/native build changed.
+
+## Previous workspace increment — December 1, 2026
 
 Turnovers `codex/cleaning-saas-foundation` now includes `fbcb83e`: an optional single workspace host with exact company origins, separate company-bound databases/sessions/records and explicit media credential contexts. Existing APIs/web bundle are reused; company context appears on desktop/phone. Read `platform/docs/COMPANY_WORKSPACE_HOST.md` and `commercial/CURRENT_RELEASE.md` first. A bounded private operator config and `npm run start:workspaces` entry exist; no config/keys were supplied or deployed. Configuration stays outside Git/company data trees. Nonproduction bind is loopback-only; foreign origins/unknown hosts do not switch authority, and media has same-origin resource protection. App runtime settings are fixed at startup rather than shared process-global values.
 
