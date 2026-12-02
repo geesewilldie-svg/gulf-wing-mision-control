@@ -75,3 +75,9 @@ The owner authorized implementation, fixes, testing and normal feature-branch pu
 ## Suggested opening message
 
 “Resume the Gulf Wing build from docs/business-workspace-handoff.md on feat/nexus-agent-router. Inspect both repositories and current deployment evidence. Continue the co-hosting signed inbox integration and production acceptance, keeping the employee backend authoritative and all service keys in secure host configuration. Do not assume previous sessions/tools or live deployment success.”
+
+## Turnovers supervisor increment — December 2, 2026
+
+Employee feature branch `codex/cleaning-saas-foundation`, commit `13bce6a`, adds manager-invited company-wide web QA supervisors: evidence/property review, correction requests, approval and separate Guest Ready publication. Positive route permissions and projected operational responses deny financial, dispatch, company administration and worker execution access. Approval retains existing draft bookkeeping from manager-set amounts and sends no payment. Actor/role decisions are retained internally. Native apps remain worker-only. See employee `platform/docs/SUPERVISOR_ROLE.md`.
+
+Validation: web build, 133 platform tests (four infrastructure-dependent skips), six separate disposable verified-TLS PostgreSQL/security checks, all thirteen browser workflows and synthetic signed Nexus lost-ack contract passed. Desktop/phone supervisor views were reviewed. No production deployment, paid service or live billing was activated. Dispatcher permissions, practical training and actual hosted field acceptance remain open; keep those distinct from this completed development increment.
