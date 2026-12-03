@@ -161,15 +161,19 @@ test("intake, edit, estimate acceptance, one job, checklist and printable custom
     }),
   ).toBeVisible();
   await expect(page.getByText("Hourly wage")).toHaveCount(0);
+  const toolbar = page.locator(".estimate-print .no-print");
+  const print = toolbar.getByRole("button", { name: "Print / Save as PDF" });
+  await expect(print).toBeVisible();
   await page.emulateMedia({ media: "print" });
+  await expect(page.getByText("$103.15", { exact: true })).toBeVisible();
   expect(
     await page
       .locator(".estimate-print")
       .evaluate((element) => getComputedStyle(element).color),
   ).toBe("rgb(17, 17, 17)");
-  await expect(
-    page.getByRole("button", { name: "Print / Save as PDF" }),
-  ).toBeHidden();
+  await expect(toolbar).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await expect(print).toBeVisible();
 });
 
 test("separate device refreshes shared records and stale writes cannot erase changes", async ({

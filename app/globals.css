@@ -2781,7 +2781,6 @@ body {
 @media print {
   body:has(.estimate-print) { color:#111;background:white; }
   .estimate-print { padding:0;max-width:none;color:#111;background:white; }
-  .estimate-print .no-print { display:none; }
   .estimate-print article { border:0;padding:0; }
   .estimate-print h1,.estimate-print h2,.estimate-print h3 { color:#111; }
 }

@@ -305,3 +305,10 @@
 .nexus-app-frame .nexus-current-record-search form > .nexus-actions {
   margin-block: 0;
 }
+
+@media print {
+  /* The estimate toolbar is a shared action row on screen only. */
+  .nexus-app-frame .estimate-print .no-print {
+    display: none;
+  }
+}
