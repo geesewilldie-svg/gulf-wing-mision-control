@@ -44,6 +44,8 @@ jobs:
         run: node --test scripts/gemini-setup.test.mjs
       - name: Test encrypted ElevenLabs setup and redaction
         run: node --test scripts/elevenlabs-setup.test.mjs
+      - name: Rehearse Gulf Wing inbox recovery
+        run: npm run test:gulf-wing-inbox
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps chromium
       - name: Test desktop and mobile workflows

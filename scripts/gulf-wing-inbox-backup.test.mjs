@@ -73,6 +73,23 @@ test('online backup retains committed WAL receipts and duplicate handling after 
     assert.equal(await deliver(recovered, 'in-wal'), true);
     assert.equal(readGulfWingInbox({ env, dataDir: restored }).length, 2);
 
+    // An isolated restore can resume accepting new work without changing
+    // either the live inbox or the archived snapshot.
+    assert.equal(await deliver(recovered, 'after-restore'), false);
+    const restarted = createGulfWingReceiver({ env, dataDir: restored });
+    assert.equal(await deliver(restarted, 'after-restore'), true);
+    assert.deepEqual(readGulfWingInbox({ env, dataDir: restored }).map(row => row.eventId).sort(),
+      ['after-restore', 'first', 'in-wal']);
+    assert.deepEqual(readGulfWingInbox({ env, dataDir: inbox }).map(row => row.eventId).sort(),
+      ['after-backup', 'first', 'in-wal']);
+    const snapshot = new DatabaseSync(archive, { readOnly: true });
+    try {
+      assert.deepEqual(snapshot.prepare('SELECT event_id FROM gulf_wing_events ORDER BY event_id')
+        .all().map(row => row.event_id), ['first', 'in-wal']);
+    } finally {
+      snapshot.close();
+    }
+
     const corrupt = path.join(root, 'corrupt.sqlite');
     writeFileSync(corrupt, 'Invalid SQLite data');
     assert.equal(run('verify', corrupt).status, 1);

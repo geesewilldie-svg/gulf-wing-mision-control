@@ -40,6 +40,12 @@ The command uses SQLite's online backup API so committed receipts in the write-a
 
 Store a private copy off the receiver disk. To rehearse recovery, verify the archive and copy it into a fresh private directory with the name `gulf-wing-integration.sqlite`. Point an isolated receiver or the inbox inspection command at that directory. Reconcile a known synthetic receipt ID with the sender, then replay the same synthetic event against the isolated receiver and confirm it reports a duplicate. Keep the live database and its WAL files intact during the rehearsal. Backup scheduling, off-disk retention and provider restore acceptance are separate deployment steps.
 
+## Local recovery check
+
+Run `npm run test:gulf-wing-inbox` with Node.js 24. This suite uses generated test keys, disposable SQLite databases and a loopback listener. It does not contact the pilot, a hosted receiver or the laptop. The backup rehearsal verifies that committed receipts survive recovery, replays are deduplicated, and a restored inbox can accept new receipts without modifying the original inbox or archive.
+
+This is a preflight check, not approval or evidence of production recovery. Before enabling real delivery, verify private off-disk retention and restore on the chosen host, then confirm a synthetic receipt from the sender to the actual Nexus inbox. Keep the standalone Turnovers launch decision separate.
+
 ## Executed checks
 
 On November 17, 2026, the existing receiver plus new HTTP-host tests passed: **8 tests**, including missing configuration, closed Controller paths, Origin/signature rejection, signed event acknowledgement, exact duplicate handling and persistent SQLite after a host restart. The actual Gulf Wing sender/receiver contract check also passed locally.
