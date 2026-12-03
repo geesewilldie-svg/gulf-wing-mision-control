@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { withOwnedReaBrowser } from "../lib/server/owned-rea-browser";
+import { ownedBrowserFixtureOptions } from "./helpers/owned-browser-fixture";
 import {
   reaCatalogExchange,
   ownedInspectionEvidence,
@@ -38,7 +39,7 @@ test("real REA inspects only a fresh owned loopback fixture and closes its proce
       expect(child.exitCode).toBe(0);
       return { ...result, fixtureOrigin: fixture.origin };
     },
-    { executable: "/usr/bin/chromium", testNoSandbox: true },
+    ownedBrowserFixtureOptions(),
   );
   expect(result.inspection?.evidenceId).toMatch(/^ev_[a-f0-9]{64}$/);
   expect(result.inspection?.evidenceSha256).toMatch(/^[a-f0-9]{64}$/);
@@ -100,10 +101,11 @@ test("cancelling an owned fixture does not leave its local HTTP endpoint listeni
         controller.abort();
         throw Error("Cancelled fixture");
       },
-      { executable: "/usr/bin/chromium", testNoSandbox: true },
+      ownedBrowserFixtureOptions(),
     ),
   ).rejects.toThrow();
-  if (origin) await expect(fetch(origin)).rejects.toThrow();
+  expect(origin).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  await expect(fetch(origin)).rejects.toThrow();
 });
 
 test("browser self-test API denies caller URLs and custom CDP endpoints with normal controller/origin guards", async ({

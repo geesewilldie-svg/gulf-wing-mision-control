@@ -3,6 +3,7 @@ import { test, expect } from "@playwright/test";
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { withOwnedReaBrowser } from "../lib/server/owned-rea-browser";
+import { ownedBrowserFixtureOptions } from "./helpers/owned-browser-fixture";
 import { reaCatalogExchange } from "../lib/server/rea-protocol";
 const source =
   '<h2>Offline example</h2><p>Captured content</p><script>fetch("https://bad.invalid")</script><img src="https://bad.invalid"><form>private controls<input></form>';
@@ -25,8 +26,7 @@ test("owned snapshot enforces strict CSP, sanitizes content and cleans its liste
     },
     {
       sourceSnapshot: { source, mediaType: "text/html" },
-      executable: "/usr/bin/chromium",
-      testNoSandbox: true,
+      ...ownedBrowserFixtureOptions(),
     },
   );
   await expect(fetch(origin)).rejects.toThrow();
@@ -60,8 +60,7 @@ test("real pinned REA inspects sanitized source only in a disposable offline tar
       }),
     {
       sourceSnapshot: { source, mediaType: "text/html" },
-      executable: "/usr/bin/chromium",
-      testNoSandbox: true,
+      ...ownedBrowserFixtureOptions(),
     },
   );
   expect(result.inspection?.evidenceSha256).toMatch(/^[a-f0-9]{64}$/);

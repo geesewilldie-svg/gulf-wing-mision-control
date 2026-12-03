@@ -2,6 +2,7 @@ import http from "node:http";
 import { test, expect } from "@playwright/test";
 import { ownedFixtureRequestGate } from "../lib/server/rea-browser-request-gate";
 import { withOwnedReaBrowser } from "../lib/server/owned-rea-browser";
+import { ownedBrowserFixtureOptions } from "./helpers/owned-browser-fixture";
 const url = "http://127.0.0.1:45678/nexus-rea-self-test/nonce";
 test("fixed fixture gate permits one exact GET document and refuses subresources/redirects/reloads", () => {
   const gate = ownedFixtureRequestGate(url);
@@ -42,7 +43,7 @@ test("real owned browser loads its gated fixture and closes the owned listener",
       expect(fixture.title).toContain("Nexus REA self-test");
       return true;
     },
-    { executable: "/usr/bin/chromium", testNoSandbox: true },
+    ownedBrowserFixtureOptions(),
   );
   await expect(fetch(origin)).rejects.toThrow();
 });
@@ -128,8 +129,7 @@ test("real fetch, image and navigation attempts are blocked before a second list
         }
       },
       {
-        executable: "/usr/bin/chromium",
-        testNoSandbox: true,
+        ...ownedBrowserFixtureOptions(),
         testWithoutFixtureCsp: true,
         onRequestDecision: (type, allowed) => decisions.push({ type, allowed }),
       },
