@@ -21,6 +21,10 @@ if (!process.env.GW_SYNC_TEST_ROOT) {
     { mode: 0o600 },
   );
 }
+// An isolated inbox lets browser tests use the real signed receiver. Never
+// inherit live inbox settings or point this fixture at an external service.
+process.env.GW_SYNC_TEST_INBOX_KEY ||= randomBytes(32).toString("hex");
+const fixtureInboxCompany = "playwright-inbox-fixture";
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: true,
@@ -47,6 +51,10 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       GW_SYNC_DATA_DIR: process.env.GW_SYNC_TEST_ROOT!,
+      GULF_WING_COMPANY_ID: fixtureInboxCompany,
+      GULF_WING_INTEGRATION_KEY: process.env.GW_SYNC_TEST_INBOX_KEY!,
+      GULF_WING_INBOX_READ_KEY: "",
+      GULF_WING_INBOX_URL: "",
       OLLAMA_MODELS: path.join(process.env.GW_SYNC_TEST_ROOT!, "ollama-models"),
     },
     timeout: 120000,

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -243,4 +243,62 @@ test("Co-hosting inbox is explicit, readable and clears stale receipts after fai
   await expect(panel.getByText("job.approved", { exact: true })).toHaveCount(0);
   await panel.getByRole("button", { name: "Clear inbox view" }).click();
   await expect(panel.getByRole("alert")).toHaveCount(0);
+});
+
+test("a signed job receipt reaches the searchable Co-hosting inbox exactly once", async ({
+  request,
+  page,
+  context,
+}, info) => {
+  const key = process.env.GW_SYNC_TEST_INBOX_KEY;
+  if (!key) throw Error("Disposable Nexus inbox fixture key required.");
+  const suffix = randomBytes(6).toString("hex");
+  const jobId = "job_" + suffix;
+  const eventId = "receipt_" + suffix;
+  const secondId = "other_" + suffix;
+  async function submit(id: string, job: string) {
+    const req = signed(
+      { ...event, companyId: "playwright-inbox-fixture", eventId: id, jobId: job },
+      key!,
+      "events",
+    );
+    const res = await request.post("/api/integrations/gulf-wing/events", {
+      headers: Object.fromEntries(req.headers),
+      data: await req.text(),
+    });
+    expect(res.status()).toBe(200);
+    return res.json();
+  }
+  await expect(submit(eventId, jobId)).resolves.toMatchObject({ duplicate: false });
+  await expect(submit(eventId, jobId)).resolves.toMatchObject({ duplicate: true });
+  await expect(submit(secondId, "other_" + jobId)).resolves.toMatchObject({ duplicate: false });
+
+  await fixtureRole(context);
+  await page.goto("/nexus");
+  await page.getByRole("button", { name: "Co-hosting", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Employee app event inbox" });
+  const filter = panel.getByRole("searchbox", { name: "Find by job or event ID" });
+  const receipt = panel.getByText("Event: " + eventId, { exact: true });
+  const second = panel.getByText("Event: " + secondId, { exact: true });
+  await expect(filter).toHaveCount(0);
+  await panel.getByRole("button", { name: "Read employee app inbox" }).click();
+  await expect(receipt).toHaveCount(1);
+  await expect(second).toBeVisible();
+  await filter.fill("  " + eventId.toUpperCase() + "  ");
+  await expect(receipt).toBeVisible();
+  await expect(second).toHaveCount(0);
+  const box = await filter.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(44);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await panel.screenshot({ path: `artifacts/gulf-wing-inbox/reconcile-${info.project.name}.png` });
+  await filter.fill("other_" + jobId);
+  await expect(receipt).toHaveCount(0);
+  await expect(second).toBeVisible();
+  await filter.fill("missing_" + suffix);
+  await expect(panel.getByRole("status")).toContainText("No match in this snapshot");
+  await panel.getByRole("button", { name: "Clear inbox view" }).click();
+  await expect(filter).toHaveCount(0);
+  await panel.getByRole("button", { name: "Read employee app inbox" }).click();
+  await expect(filter).toHaveValue("");
+  await expect(receipt).toHaveCount(1);
 });

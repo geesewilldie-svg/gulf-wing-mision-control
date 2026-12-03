@@ -5,12 +5,21 @@ type Inbox = Awaited<ReturnType<typeof loadGulfWingInbox>>;
 export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
   const [inbox, setInbox] = useState<Inbox | null>(null),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [query, setQuery] = useState("");
   const pending = useRef<AbortController | null>(null);
+  const search = query.trim().toLowerCase();
+  const visibleEvents = inbox?.events.filter(
+    ({ eventId, jobId }) =>
+      !search ||
+      eventId.toLowerCase().includes(search) ||
+      jobId.toLowerCase().includes(search),
+  ) ?? [];
   function clear() {
     pending.current?.abort();
     pending.current = null;
     setInbox(null);
+    setQuery("");
     setError("");
     setBusy(false);
   }
@@ -66,7 +75,7 @@ export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {inbox && (
+      {!disabled && inbox && (
         <div
           style={{
             display: "grid",
@@ -86,7 +95,28 @@ export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
               sender connectivity.
             </p>
           )}
-          {inbox.events.map((event) => (
+          {inbox.events.length > 0 && (
+            <>
+              <label>
+                Find by job or event ID
+                <input
+                  type="search"
+                  value={query}
+                  maxLength={120}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <p role="status">
+                Showing {visibleEvents.length} of {inbox.events.length} loaded receipts.
+                {search && !visibleEvents.length
+                  ? " No match in this snapshot. Older receipts may not be loaded."
+                  : ""}
+              </p>
+            </>
+          )}
+          {visibleEvents.map((event) => (
             <article
               className="nexus-card"
               key={event.eventId}
