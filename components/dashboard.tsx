@@ -23,7 +23,7 @@ import {
   Terminal,
   X,
 } from "lucide-react";
-import { agents, costs, Task, ventures } from "@/lib/demo";
+import { agents, orbitAgents, costs, Task, ventures } from "@/lib/demo";
 import NexusAgentActivity from "./nexus-agent-activity";
 import VentureWorkspace from "./venture-workspace";
 import WorkspacePanel from "./workspace-panel";
@@ -297,9 +297,9 @@ export default function Dashboard() {
                 <Cpu size={18} />
               </span>
               <section>
-                <small>AVAILABLE AGENTS</small>
+                <small>ORBIT MARKERS</small>
                 <strong>
-                  04 <em>All simulated</em>
+                  {String(orbitAgents.length).padStart(2, "0")} <em>All simulated</em>
                 </strong>
               </section>
               <span className="mini-bars">▂▄▃▆▅▇</span>
@@ -407,7 +407,13 @@ export default function Dashboard() {
                     ? "Bring clarity to every decision."
                     : selected === "Hermes"
                       ? "Keep every operation in motion."
-                      : "Build what comes next."}
+                      : selected === "Obsidian"
+                        ? "Keep useful knowledge close at hand."
+                        : selected === "Gemini"
+                          ? "Bring different perspectives into focus."
+                          : selected === "Copilot"
+                            ? "Keep useful assistance within reach."
+                            : "Build what comes next."}
               </h4>
               <p className="console-description">
                 {selected === "GPT"
@@ -416,9 +422,21 @@ export default function Dashboard() {
                     ? "Explore research, review information, and shape a clear operational briefing."
                     : selected === "Hermes"
                       ? "Explore routing, coordinate checklists, and map repeatable venture workflows."
-                      : "Explore engineering tasks, plan automations, and prepare implementation briefs."}{" "}
+                      : selected === "Obsidian"
+                        ? "Explore the knowledge and notes role. Selecting this marker does not read or connect an Obsidian vault."
+                        : selected === "Gemini"
+                          ? "Explore multimodal ideas and compare perspectives in this simulation."
+                          : selected === "Copilot"
+                            ? "Explore assisted planning and workflow ideas in this simulation."
+                            : "Explore engineering tasks, plan automations, and prepare implementation briefs."}{" "}
                 All agent activity is simulated.
               </p>
+              {!orbitAgents.some((agent) => agent.name === selected) && (
+                <p className="console-note">
+                  {selected} is a saved legacy demo role. Select an orbit marker
+                  to change the displayed role. Existing missions are retained.
+                </p>
+              )}
               <div className="console-stats">
                 <div>
                   <small>ASSIGNED MISSIONS</small>

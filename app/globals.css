@@ -3439,3 +3439,21 @@ body {
 .saved-note-versions summary { cursor:pointer; color:#d5c4ef; }
 .saved-note-versions li { padding:14px 0; border-top:1px solid #27495f; overflow-wrap:anywhere; }
 .saved-note-versions code { white-space:normal; font-size:11px; }
+
+/* Six illustrative wallpaper markers. Geometry stays separate from document spacing. */
+.holo-stage .holo-nodes .holo-node {
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  min-width: 86px;
+  max-width: 112px;
+  min-height: 56px;
+}
+.holo-stage .holo-nodes .node-label strong { font-size: 11px; }
+.holo-stage .holo-nodes .node-label small { font-size: 9px; }
+.holo-stage .holo-nodes .holo-node-0 { left: 50%; top: max(12%, 40px); }
+.holo-stage .holo-nodes .holo-node-1 { left: min(85%, calc(100% - 50px)); top: 31%; }
+.holo-stage .holo-nodes .holo-node-2 { left: 50%; top: min(86%, calc(100% - 40px)); }
+.holo-stage .holo-nodes .holo-node-3 { left: max(15%, 50px); top: 67%; }
+.holo-stage .holo-nodes .holo-node-4 { left: min(85%, calc(100% - 50px)); top: 67%; }
+.holo-stage .holo-nodes .holo-node-5 { left: max(15%, 50px); top: 31%; }

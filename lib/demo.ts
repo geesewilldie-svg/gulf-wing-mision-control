@@ -30,7 +30,29 @@ export const agents = [
     color: "#ffbd79",
     symbol: "⌘",
   },
+  {
+    name: "Gemini",
+    role: "Multimodal & synthesis",
+    color: "#8cbcff",
+    symbol: "✦",
+  },
+  {
+    name: "Copilot",
+    role: "Assistance & workflows",
+    color: "#f3a4d8",
+    symbol: "◇",
+  },
+  {
+    name: "Obsidian",
+    role: "Knowledge & notes",
+    color: "#a89bff",
+    symbol: "◈",
+  },
 ];
+// Wallpaper markers are distinct from legacy demo roles retained in saved missions.
+export const orbitAgents = ["GPT", "Claude", "Obsidian", "Codex", "Gemini", "Copilot"]
+  .map((name) => agents.find((agent) => agent.name === name)!);
+
 export type Task = {
   id: number;
   title: string;

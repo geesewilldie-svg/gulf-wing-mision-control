@@ -1013,3 +1013,9 @@ Validation: eight receiver/HTTP host checks, five sender checks and the real cro
 Added an explicit controller-only Co-hosting event-history view and signed read route on both receiver hosts. Local reads use the configured inbox; remote reads require exact HTTPS origin/company and a distinct read-only service key, nonce-bound signed replies, bounded validation and no fallback. Sender write authority and Controller pairing remain separate. No job mutations or authoritative mirror were introduced.
 
 Validation: production build/TypeScript, 12 desktop/phone protocol/access/UI/spacing checks, eight receiver/HTTP checks and original synthetic cross-project lost-ack sender contract passed. Desktop/phone populated layouts reviewed. No cloud deployment, secrets or live business transfer performed; actual hosting/persistence/backup and workspace acceptance remain open. Business-workspace handoff prepared in `docs/business-workspace-handoff.md`.
+
+## December 3, 2026 — six wallpaper orbit markers
+
+Corrected the dashboard's four-node illustrative roster to the six wallpaper markers: GPT, Claude, Obsidian, Codex, Gemini and Copilot. Counts, Core/Graph geometry and ScreenPad choices use the visual roster; existing Hermes missions/selections remain compatible. The lower wallpaper caption was taskbar-obscured and the owner identified it as possibly Obsidian; this implementation follows that steering without claiming a new model or vault connection. See `nexus-wallpaper-orbit-roster.md`.
+
+Validation: production build/TypeScript passed; 48 focused desktop/mobile roster/dashboard/persistence/visual-navigation scenarios passed across regression and final targeted runs. Six marker bounds, non-overlap, keyboard selection, new-name mission persistence, preserved legacy state, display/ScreenPad and fullscreen controls were checked. Desktop/phone captures were reviewed. No paid service, provider setup, pairing or laptop installation was performed.

@@ -268,9 +268,9 @@ test("loads a valid empty workspace without overwriting it during hydration", as
     if (message.type() === "error") errors.push(message.text());
   });
   await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "Hermes Operations", exact: false }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Selected agent details", { exact: true }).getByRole("heading", { name: "Hermes", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Selected agent details", { exact: true })).toContainText("saved legacy demo role");
+  await expect(page.getByRole("group", { name: "Agent constellation", exact: true }).getByRole("button")).toHaveCount(6);
   await expect(page.locator(".board-top")).toContainText("0 missions");
   await expect(page.locator(".metrics")).not.toContainText("NaN");
   await expect.poll(() => saved(page)).toEqual(seed);

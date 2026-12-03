@@ -5,12 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { useVisualHost } from "./use-visual-host";
 import { Maximize2, Pause, Play, RotateCcw, ScanLine } from "lucide-react";
-import { agents } from "@/lib/demo";
+import { orbitAgents as agents } from "@/lib/demo";
 
 type Mode = "Core" | "Galaxy" | "Graph";
 type Point = { x: number; y: number; z: number; group: number };
 const TAU = Math.PI * 2;
-const colors = ["#52dbff", "#bba5ff", "#64efcf", "#ffc48d"];
+const colors = agents.map((agent) => agent.color);
 
 // Deterministic geometry makes the demo reproducible without external images or services.
 function createPoints(mode: Mode): Point[] {
@@ -20,7 +20,7 @@ function createPoints(mode: Mode): Point[] {
     const theta = i * 2.3999632297;
     const seed = Math.sin(i * 127.1 + 31.7) * 43758.5453;
     const noise = seed - Math.floor(seed);
-    const group = i % 4;
+    const group = i % agents.length;
     if (mode === "Galaxy") {
       const radius = Math.sqrt(u) * 1.25;
       const angle = radius * 5.5 + ((i % 3) * TAU) / 3 + noise * 0.62;
@@ -56,12 +56,10 @@ function drawTerrain(
   const scale = Math.min(width * 0.27, height * 0.36);
   const yaw = rotation.y + 0.55;
   const tilt = 0.58 + rotation.x;
-  const peaks = [
-    [-0.65, -0.5],
-    [0.55, -0.5],
-    [-0.5, 0.65],
-    [0.65, 0.55],
-  ];
+  const peaks = agents.map((_, index) => {
+    const angle = (index * TAU) / agents.length;
+    return [Math.cos(angle) * 0.8, Math.sin(angle) * 0.8];
+  });
   const selectedIndex = agents.findIndex((agent) => agent.name === selected);
   const heightAt = (x: number, z: number) => {
     let value = 0.025 + 0.018 * Math.sin(x * 14 + time) * Math.cos(z * 12);
@@ -309,8 +307,8 @@ export default function HolographicCore({
       }
       ctx.globalAlpha = 0.3;
       ctx.lineWidth = 0.7;
-      for (let quadrant = 0; quadrant < 4; quadrant++) {
-        const angle = (quadrant * TAU) / 4 + Math.PI / 4;
+      for (let quadrant = 0; quadrant < agents.length; quadrant++) {
+        const angle = (quadrant * TAU) / agents.length - Math.PI / 2;
         const inner = scale * 1.1,
           outer = scale * 1.63;
         ctx.beginPath();
@@ -611,7 +609,7 @@ export default function HolographicCore({
             ))}
           </div>
           <div className="holo-readout left">
-            VECTOR / 04
+            VECTOR / {String(agents.length).padStart(2, "0")}
             <br />
             <span>LOCAL DEMO</span>
           </div>
@@ -624,7 +622,7 @@ export default function HolographicCore({
       )}
       <div className="holo-bottom">
         <span>
-          {mode === "Galaxy" ? "SELECTED FILES" : "04 DEMO AGENT NODES"}
+          {mode === "Galaxy" ? "SELECTED FILES" : `${String(agents.length).padStart(2, "0")} DEMO AGENT NODES`}
         </span>
         <span>
           {mode === "Galaxy" ? "READ-ONLY INDEX" : "DEMO VISUALIZATION"}

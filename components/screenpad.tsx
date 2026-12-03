@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, Maximize2 } from "lucide-react";
-import { agents, ventures, type Task } from "@/lib/demo";
+import { orbitAgents as agents, ventures, type Task } from "@/lib/demo";
 import { useWorkspace } from "@/hooks/use-workspace";
 import HolographicCore from "./holographic-core";
 import SyncControls from "./sync-controls";
