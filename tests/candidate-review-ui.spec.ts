@@ -53,8 +53,10 @@ function seed(profile?: "USD" | "task duration") {
       ];
     const id = createTask({
       request:
-        (profile ? profile + " verification fixture " : "Review fixture ") +
-        test.info().project.name,
+        profile === "task duration"
+          ? `Format task duration: ${test.info().project.name === "mobile" ? 62 : 61} minutes`
+          : (profile ? profile + " verification fixture " : "Review fixture ") +
+            test.info().project.name,
       scope: "Personal",
       mode: "development",
     });
@@ -183,6 +185,8 @@ test("candidate operations reject display-only and cross-origin requests", async
     "utility.activate",
     "utility.change",
     "utility.run",
+    "task.duration.resume",
+    "task.duration.rollback",
   ]) {
     expect(
       (
@@ -202,8 +206,9 @@ test("candidate operations reject display-only and cross-origin requests", async
 });
 
 for (const profile of ["USD", "task duration"] as const) {
-  test(profile + " verification previews and stages an inactive package", ({ page, context }) =>
-    verifyAndStage(page, context, profile),
+  test(
+    profile + " verifies, archives and applies a utility with owner approval",
+    ({ page, context }) => verifyAndStage(page, context, profile),
   );
 }
 
@@ -242,8 +247,12 @@ async function verifyAndStage(
     }),
   ).toBeVisible();
   if (profile === "task duration") {
-    const { candidateReviews } = await (await context.request.get("/api/sync/foundation")).json();
-    const review = candidateReviews.find((entry: { taskId: string }) => entry.taskId === task.id);
+    const { candidateReviews } = await (
+      await context.request.get("/api/sync/foundation")
+    ).json();
+    const review = candidateReviews.find(
+      (entry: { taskId: string }) => entry.taskId === task.id,
+    );
     const stale = await context.request.post("/api/sync/foundation", {
       data: {
         op: "candidate.verify",
@@ -257,7 +266,9 @@ async function verifyAndStage(
       },
     });
     expect(stale.status()).toBe(409);
-    expect((await stale.json()).error).toContain("verification profile changed");
+    expect((await stale.json()).error).toContain(
+      "verification profile changed",
+    );
   }
   const verify = card.getByRole("button", {
     name: "Run independent verification",
@@ -271,13 +282,20 @@ async function verifyAndStage(
     .check();
   await verify.click();
   await expect(
-    card.getByText(`Independent verification: passed · ${profile === "USD" ? 15 : 14} passed · 0 failed`, {
-      exact: true,
-    }),
+    card.getByText(
+      `Independent verification: passed · ${profile === "USD" ? 15 : 14} passed · 0 failed`,
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   if (profile === "task duration") {
-    const details = card.getByText("Verification case results", { exact: true });
-    const durationCheck = card.getByText("day boundary: passed", { exact: true });
+    const details = card.getByText("Verification case results", {
+      exact: true,
+    });
+    const durationCheck = card.getByText("day boundary: passed", {
+      exact: true,
+    });
     await expect(durationCheck).toBeHidden();
     await details.click();
     await expect(durationCheck).toBeVisible();
@@ -316,7 +334,9 @@ async function verifyAndStage(
   await expect(packageCard.getByText(/Package: inactive/)).toBeVisible();
   if (profile === "task duration") {
     expect(pkgForActivation.profileId).toBe("task-duration-v1");
-    await expect(packageCard.getByRole("button", { name: "Preview isolated activation" })).toHaveCount(0);
+    await expect(
+      packageCard.getByRole("button", { name: "Preview isolated activation" }),
+    ).toHaveCount(0);
     const rejected = await context.request.post("/api/sync/foundation", {
       data: {
         op: "utility.preview",
@@ -327,8 +347,94 @@ async function verifyAndStage(
       },
     });
     expect(rejected.status()).toBe(409);
-    await packageCard.getByRole("button", { name: "Revoke inactive package" }).click();
+    const result = card.getByRole("region", { name: "Task duration result" });
+    const resume = result.getByRole("button", { name: "Resume duration task" });
+    await expect(resume).toBeDisabled();
+    const resumeData = {
+      op: "task.duration.resume",
+      taskId: task.id,
+      taskRevision: task.revision,
+      packageId: pkgForActivation.id,
+      packageRevision: pkgForActivation.revision,
+      policyRevision: state.policy.revision,
+      confirmResume: true,
+    };
+    const wrongRevision = await context.request.post("/api/sync/foundation", {
+      data: { ...resumeData, packageRevision: -1 },
+    });
+    expect(wrongRevision.status()).toBe(409);
+    await result
+      .getByRole("checkbox", {
+        name: "I approve using this archive for this task.",
+      })
+      .check();
+    await resume.click();
+    const expected =
+      test.info().project.name === "mobile" ? "1h 02m" : "1h 01m";
+    await expect(
+      card.getByText("Verified task duration: " + expected, { exact: true }),
+    ).toBeVisible();
+    await expect(card.getByText("completed", { exact: true })).toBeVisible();
+
+    const replay = await context.request.post("/api/sync/foundation", {
+      data: resumeData,
+    });
+    expect(replay.status()).toBe(200);
+    const applied = await replay.json();
+    expect(
+      applied.tasks.find((entry: { id: string }) => entry.id === task.id)
+        .output,
+    ).toBe(task.output);
+    expect(
+      applied.utilityRuns.filter(
+        (entry: { packageId: string }) =>
+          entry.packageId === pkgForActivation.id,
+      ),
+    ).toHaveLength(1);
+    expect(
+      applied.utilityBindings.some(
+        (binding: { packageId: string }) =>
+          binding.packageId === pkgForActivation.id,
+      ),
+    ).toBe(false);
+
+    await page.reload();
+    await page.getByRole("button", { name: "Foundation", exact: true }).click();
+    await expect(
+      card.getByText("Verified task duration: " + expected, { exact: true }),
+    ).toBeVisible();
+    const rollback = result.getByRole("button", {
+      name: "Roll back duration result",
+    });
+    await expect(rollback).toBeDisabled();
+    await result
+      .getByRole("checkbox", { name: "I approve rolling back this result." })
+      .check();
+    await rollback.click();
+    await expect(card.getByText("waiting", { exact: true })).toBeVisible();
+    await expect(
+      card.getByText("Verified task duration: " + expected, { exact: true }),
+    ).toHaveCount(0);
+
+    const reapplied = await context.request.post("/api/sync/foundation", {
+      data: { ...resumeData, taskRevision: task.revision + 2 },
+    });
+    expect(reapplied.status()).toBe(200);
+    await page.reload();
+    await page.getByRole("button", { name: "Foundation", exact: true }).click();
+    await expect(
+      card.getByText("Verified task duration: " + expected, { exact: true }),
+    ).toBeVisible();
+    await packageCard
+      .getByRole("button", { name: "Revoke inactive package" })
+      .click();
     await expect(packageCard.getByText(/Package: revoked/)).toBeVisible();
+    await result
+      .getByRole("checkbox", { name: "I approve rolling back this result." })
+      .check();
+    await rollback.click();
+    await expect(card.getByText("waiting", { exact: true })).toBeVisible();
+    await expect(resume).toHaveCount(0);
     return;
   }
   await packageCard

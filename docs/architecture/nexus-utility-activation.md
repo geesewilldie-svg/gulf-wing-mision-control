@@ -33,3 +33,11 @@ Native Windows activation/rollback acceptance remains necessary after installing
 ## Validation — November 7, 2026
 
 The default production Turbopack build and TypeScript passed. Full desktop/mobile regressions: 330 passed, 8 skipped. The final six UI/access checks also passed after the task-status display correction. Coverage includes preview-bound approval, isolated per-input formatting, reload persistence, first-activation rollback to baseline, two-version rollback, revocation of active/rollback targets, workspace boundaries, stale requests/output, tampered or unaccepted evidence, a defect outside sampled cases, safe disable, deletion guards, migration backups and interrupted-call recovery. Connection/launcher and synthetic setup/model/voice protocol checks passed. No live model use, repository application, actual laptop activation or broader plugin/tenant readiness is claimed by cloud tests.
+
+## Resume a task with an archived duration formatter
+
+In Foundation, save a development task with an exact objective such as `Format task duration: 61 minutes`. Once its own `task-duration-v1` candidate has passed both test stages and been archived, approve **Resume duration task** on that task. Nexus supplies the minutes from the saved objective and checks the result in a fresh isolated guest against its own formatter for that exact input.
+
+A successful run records the result on the completed task and preserves the original candidate artifact. The request pins the task, package and policy revisions. Changes to any of them during the call discard the result. Retrying the same successful request returns the saved state. An interrupted call leaves the task waiting.
+
+Approve **Roll back duration result** to return the task to waiting. Its archived candidate and run history are retained. If the package is still eligible, review and approve another run. Revocation blocks future runs and leaves rollback available for a saved result. The duration archive is scoped to its original task, while USD continues to use separate workspace bindings.

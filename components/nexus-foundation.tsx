@@ -4,6 +4,8 @@ import MemoryVaultStatus from "./memory-vault-status";
 import VaultNoteReview from "./vault-note-review";
 import UtilityWorkspace from "./utility-workspace";
 import CandidateReview from "./candidate-review";
+import TaskDurationResume from "./task-duration-resume";
+import usdContract from "@/lib/foundation/usd-contract.json";
 import CodexWorkerStatus from "./codex-worker-status";
 import { useEffect, useState } from "react";
 import {
@@ -26,9 +28,15 @@ function displayTaskReason(
     )
   )
     return "Verified package selected for isolated utility use. Original task source is unchanged.";
-  if (packages.some((p) => p.state === "inactive"))
+  if (
+    packages.some(
+      (p) => p.state === "inactive" && p.profileId === usdContract.id,
+    )
+  )
     return "Verified package archived. Use the utility controls below to activate it.";
-  return "Package archive revoked. No isolated activation is available for this version.";
+  if (packages.some((p) => p.state === "inactive"))
+    return "Verified package stored in the archive.";
+  return "Package archive revoked.";
 }
 export default function NexusFoundation({ disabled }: { disabled: boolean }) {
   const [data, setData] = useState<FoundationSnapshot | null>(null),
@@ -223,6 +231,12 @@ export default function NexusFoundation({ disabled }: { disabled: boolean }) {
                   </option>
                 </select>
               </label>
+              {mode === "development" && (
+                <p>
+                  For an archived task-duration formatter, use an objective such
+                  as <code>Format task duration: 61 minutes</code>.
+                </p>
+              )}
               <button disabled={busy} type="submit">
                 Save task
               </button>
@@ -388,6 +402,12 @@ export default function NexusFoundation({ disabled }: { disabled: boolean }) {
                     </button>
                   </details>
                 )}
+                <TaskDurationResume
+                  task={t}
+                  data={data}
+                  disabled={busy || disabled}
+                  mutate={mutate}
+                />
                 <CandidateReview
                   task={t}
                   reviews={data.candidateReviews || []}

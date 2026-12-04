@@ -3,6 +3,7 @@ import { mkdirSync, chmodSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { SyncError } from "../sync-store";
+import durationContract from "../../foundation/task-duration-contract.json";
 import {
   text,
   scope,
@@ -156,7 +157,7 @@ export function withStore<T>(fn: (db: DatabaseSync) => T): T {
     db.close();
   }
 }
-function transaction<T>(db: DatabaseSync, fn: () => T) {
+export function transaction<T>(db: DatabaseSync, fn: () => T) {
   db.exec("BEGIN IMMEDIATE");
   try {
     const v = fn();
@@ -167,7 +168,7 @@ function transaction<T>(db: DatabaseSync, fn: () => T) {
     throw e;
   }
 }
-function event(
+export function event(
   db: DatabaseSync,
   taskId: string | null,
   type: string,
@@ -212,6 +213,15 @@ export function snapshot(): FoundationSnapshot {
       )
       .all()
       .map((r: any) => ({ ...r, report: JSON.parse(r.report) })),
+    durationApplications: db.prepare(
+      `SELECT r.id AS runId,p.task_id AS taskId,p.id AS packageId,r.state
+        FROM utility_runs r JOIN candidate_packages p ON p.id=r.package_id
+        JOIN tasks t ON t.id=p.task_id WHERE r.profile_id=?
+        AND ((r.state='passed' AND t.state='completed'
+          AND t.revision=json_extract(r.report,'$.taskRevision')+1)
+        OR (r.state='rolled-back' AND t.state='waiting'
+          AND t.revision=json_extract(r.report,'$.taskRevision')+2))`,
+    ).all(durationContract.id) as NonNullable<FoundationSnapshot["durationApplications"]>,
     candidateVerifications: db
       .prepare(
         "SELECT id,task_id AS taskId,task_revision AS taskRevision,review_id AS reviewId,review_revision AS reviewRevision,candidate_hash AS candidateHash,test_run_id AS testRunId,profile_id AS profileId,profile_version AS profileVersion,state,report,created_at AS createdAt,updated_at AS updatedAt FROM candidate_verifications ORDER BY created_at DESC,rowid DESC LIMIT 200",
@@ -270,7 +280,7 @@ export function snapshot(): FoundationSnapshot {
       .all() as any,
   }));
 }
-function policy(db: DatabaseSync) {
+export function policy(db: DatabaseSync) {
   const p = db.prepare("SELECT * FROM policy WHERE id=1").get() as any;
   return {
     revision: p.revision as number,

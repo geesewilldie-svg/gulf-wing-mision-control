@@ -1,3 +1,7 @@
+import {
+  resumeTaskDuration,
+  rollBackTaskDuration,
+} from "@/lib/server/foundation/task-duration-resume";
 import { recoverReviewedNote } from "@/lib/server/reviewed-note-recovery";
 import { inspectNoteVersions } from "@/lib/server/note-versions";
 import {
@@ -117,6 +121,12 @@ export async function POST(request: Request) {
           break;
         case "worker.acknowledge":
           acknowledgeWorker(body);
+          break;
+        case "task.duration.resume":
+          await resumeTaskDuration(body, request.signal);
+          break;
+        case "task.duration.rollback":
+          rollBackTaskDuration(body);
           break;
         case "task.create":
           createTask(body);

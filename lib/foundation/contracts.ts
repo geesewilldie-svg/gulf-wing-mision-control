@@ -79,6 +79,12 @@ export type FoundationSnapshot = {
     createdAt: string;
     updatedAt: string;
   }[];
+  durationApplications?: {
+    runId: string;
+    taskId: string;
+    packageId: string;
+    state: "passed" | "rolled-back";
+  }[];
   candidateVerifications?: {
     id: string;
     taskId: string;

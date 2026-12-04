@@ -3,6 +3,7 @@ import { Worker } from "node:worker_threads";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import contract from "../../foundation/usd-contract.json";
+import { verificationProfiles } from "../../foundation/verification-profiles.mjs";
 import { scopes, type Scope } from "../../foundation/contracts";
 import { validateCandidate } from "../../foundation/candidate";
 import { withStore } from "./store";
@@ -45,7 +46,17 @@ function binding(db: DatabaseSync, scope: Scope) {
     }
   );
 }
-export function eligiblePackage(db: DatabaseSync, id: string, scope: Scope) {
+export function eligiblePackage(
+  db: DatabaseSync,
+  id: string,
+  scope: Scope,
+  profileId = contract.id,
+) {
+  const profile = verificationProfiles.find(
+    ({ contract }) => contract.id === profileId,
+  );
+  if (!profile) throw new SyncError(409, "Utility profile is unavailable.");
+  const { contract } = profile;
   const p = db
     .prepare("SELECT * FROM candidate_packages WHERE id=?")
     .get(id) as any;
@@ -145,7 +156,7 @@ export function eligiblePackage(db: DatabaseSync, id: string, scope: Scope) {
     report.passed !== contract.cases.length ||
     report.failed !== 0 ||
     report.state !== "passed" ||
-    report.scope !== "independent host-side USD contract checks" ||
+    report.scope !== profile.scope ||
     sr.state !== "passed" ||
     sr.scope !== "candidate-supplied synchronous tests" ||
     sr.failed !== 0 ||
@@ -293,17 +304,18 @@ function amount(value: any) {
     throw new SyncError(400, "Enter a finite decimal amount.");
   return value;
 }
-function executeUtility(
+export function executeUtility(
   candidate: any,
   value: number,
   signal?: AbortSignal,
+  profileId = contract.id,
 ): Promise<string> {
   signal?.throwIfAborted();
   return new Promise((resolve, reject) => {
     const worker = new Worker(
       path.join(process.cwd(), "scripts/run-nexus-utility.mjs"),
       {
-        workerData: { candidate, amount: value },
+        workerData: { candidate, value, profileId },
         resourceLimits: {
           maxOldGenerationSizeMb: 128,
           maxYoungGenerationSizeMb: 16,
@@ -337,7 +349,7 @@ function executeUtility(
         finish(undefined, r.text);
       else finish(Error("Utility returned an invalid result"));
     });
-    worker.on("error", () => finish(Error("Isolated USD utility failed")));
+    worker.on("error", () => finish(Error("Isolated utility failed")));
     worker.on("exit", () => {
       if (!settled) finish(Error("Utility stopped before returning a result"));
     });

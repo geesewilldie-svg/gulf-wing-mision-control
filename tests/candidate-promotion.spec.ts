@@ -3,6 +3,7 @@ import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
+import { resumeTaskDuration } from "../lib/server/foundation/task-duration-resume";
 import contract from "../lib/foundation/usd-contract.json";
 import {
   executeIndependentVerification,
@@ -55,16 +56,16 @@ async function isolated(fn: (dir: string) => Promise<void>) {
     await rm(dir, { recursive: true, force: true });
   }
 }
-async function accepted() {
+async function accepted(artifact = candidate, request = "Verify USD") {
   const id = createTask({
-    request: "Verify USD",
+    request,
     scope: "Personal",
     mode: "development",
   });
   changeTask({ id, revision: 0, action: "queue" });
   const task = claimNext()!;
   const hash = createHash("sha256")
-    .update(JSON.stringify(candidate))
+    .update(JSON.stringify(artifact))
     .digest("hex");
   finishTask(
     task,
@@ -72,7 +73,7 @@ async function accepted() {
       schemaVersion: 1,
       parentTaskId: id,
       sha256: hash,
-      candidate,
+      candidate: artifact,
     }),
     true,
     true,
@@ -95,8 +96,8 @@ async function accepted() {
     candidateHash: hash,
   };
 }
-async function verified() {
-  const input = await accepted();
+async function verified(artifact = candidate, request = "Verify USD") {
+  const input = await accepted(artifact, request);
   await runReviewedCandidateTests({ ...input, confirmIsolatedRun: true });
   await verifyReviewedCandidate({ ...input, confirmIndependent: true });
   return { ...input, verificationId: snapshot().candidateVerifications![0].id };
@@ -345,15 +346,14 @@ test("an object with a forged RangeError name fails independent type checks", as
   expect(r.failed).toBe(3);
 });
 
-test("task-duration verification detects a candidate that wraps after 24 hours", async () => {
-  const durationCandidate = {
+const durationSource =
+  'export function formatTaskDuration(minutes: number) { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) throw new RangeError("minutes"); return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"; }';
+
+function durationArtifact(content = durationSource) {
+  return {
     summary: "Task duration formatter",
     files: [
-      {
-        path: "src/format-task-duration.ts",
-        content:
-          'export function formatTaskDuration(minutes: number) { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) throw new RangeError("minutes"); return (Math.floor(minutes / 60) % 24) + "h " + String(minutes % 60).padStart(2, "0") + "m"; }',
-      },
+      { path: "src/format-task-duration.ts", content },
       {
         path: "tests/duration.test.ts",
         content:
@@ -362,6 +362,15 @@ test("task-duration verification detects a candidate that wraps after 24 hours",
     ],
     testNotes: "Fixture",
   };
+}
+
+test("task-duration verification detects a candidate that wraps after 24 hours", async () => {
+  const durationCandidate = durationArtifact(
+    durationSource.replace(
+      "Math.floor(minutes / 60)",
+      "(Math.floor(minutes / 60) % 24)",
+    ),
+  );
   expect((await executeCandidateTests(durationCandidate)).state).toBe("passed");
   const verification = await executeIndependentVerification(durationCandidate);
   expect(verification).toMatchObject({
@@ -370,10 +379,65 @@ test("task-duration verification detects a candidate that wraps after 24 hours",
     passed: 12,
     failed: 2,
   });
-  expect(verification.tests.filter((check) => check.status === "failed").map((check) => check.name))
-    .toEqual(["day boundary", "maximum duration"]);
-  await expect(executeIndependentVerification({
-    ...durationCandidate,
-    files: [...durationCandidate.files, candidate.files[0]],
-  })).rejects.toThrow("exactly one independent verification profile");
+  expect(
+    verification.tests
+      .filter((check) => check.status === "failed")
+      .map((check) => check.name),
+  ).toEqual(["day boundary", "maximum duration"]);
+  await expect(
+    executeIndependentVerification({
+      ...durationCandidate,
+      files: [...durationCandidate.files, candidate.files[0]],
+    }),
+  ).rejects.toThrow("exactly one independent verification profile");
 });
+
+async function preparedDuration(artifact = durationArtifact()) {
+  const evidence = await verified(artifact, "Format task duration: 62 minutes");
+  const { manifestHash } = previewCandidatePackage(evidence);
+  const { packageId } = stageCandidatePackage({
+    ...evidence,
+    previewHash: manifestHash,
+    confirmStage: true,
+  });
+  const current = snapshot();
+  return {
+    taskId: current.tasks[0].id,
+    taskRevision: current.tasks[0].revision,
+    policyRevision: current.policy.revision,
+    packageId,
+    packageRevision: 0,
+    confirmResume: true as const,
+  };
+}
+
+test("resuming a duration task with a failing per-input result preserves its saved candidate", async () =>
+  isolated(async () => {
+    const defect = durationArtifact(
+      durationSource.replace(
+        "return Math.floor",
+        'if (minutes === 62) return "1h 99m"; return Math.floor',
+      ),
+    );
+    const input = await preparedDuration(defect);
+    const before = snapshot().tasks[0];
+    await expect(resumeTaskDuration(input)).rejects.toThrow("verified result");
+    const after = snapshot();
+    expect(after.tasks[0]).toEqual(before);
+    expect(after.durationApplications).toEqual([]);
+    expect(after.utilityRuns![0].state).toBe("error");
+  }));
+
+test("revoking a duration archive in flight discards its result", async () =>
+  isolated(async () => {
+    const input = await preparedDuration();
+    const before = snapshot().tasks[0];
+    const active = resumeTaskDuration(input);
+    const result = expect(active).rejects.toThrow("result was discarded");
+    revokeCandidatePackage({ ...input, confirmRevoke: true });
+    await result;
+    const after = snapshot();
+    expect(after.tasks[0]).toEqual(before);
+    expect(after.durationApplications).toEqual([]);
+    expect(after.utilityRuns![0].state).toBe("stale");
+  }));

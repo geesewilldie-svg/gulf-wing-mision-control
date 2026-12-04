@@ -3,6 +3,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { candidateSchema, validateCandidate } from "../../foundation/candidate";
 import type { NexusTask } from "../../foundation/contracts";
+import { durationTaskMinutes } from "../../foundation/duration-task";
+import durationContract from "../../foundation/task-duration-contract.json";
 import {
   commandFor,
   workerEnvironment,
@@ -215,6 +217,14 @@ export async function runCodexWorker(t: NexusTask, signal: AbortSignal) {
         identity: "Nexus coding worker",
         objective: t.request,
         scope: t.scope,
+        ...(durationTaskMinutes(t.request) !== null && {
+          utilityContract: {
+            sourcePath: durationContract.sourcePath,
+            exportName: durationContract.exportName,
+            behavior:
+              "Export a synchronous function accepting whole minutes from 0 through 10080. Return total hours and two-digit remaining minutes in the form 1h 01m. Throw RangeError for invalid input. Include at least one synchronous test that imports this function.",
+          },
+        }),
         contract:
           "Return code candidates only in the required JSON schema. No tools, shell commands, web search, account access, installation or deployment. Do not claim tests ran. Paths must be under src/, tests/ or docs/. Keep total JSON under 30000 UTF-8 bytes. This is an empty candidate workspace; no existing project code or owner memory is supplied.",
       }),

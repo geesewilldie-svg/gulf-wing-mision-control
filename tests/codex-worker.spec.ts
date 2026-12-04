@@ -124,7 +124,7 @@ test("worker uses one-use consent, isolates prompts, strips API fallback and ret
       scope: "Personal",
       content: "private-memory-sentinel",
     });
-    const id = queued();
+    const id = queued("Format task duration: 61 minutes");
     expect((await codexWorkerStatus()).ready).toBe(true);
     await coordinatorTick();
     const t = snapshot().tasks.find((t) => t.id === id)!;
@@ -146,6 +146,13 @@ test("worker uses one-use consent, isolates prompts, strips API fallback and ret
       ),
     );
     expect(received.input).not.toContain("private-memory-sentinel");
+    expect(JSON.parse(received.input)).toMatchObject({
+      objective: "Format task duration: 61 minutes",
+      utilityContract: {
+        sourcePath: "src/format-task-duration.ts",
+        exportName: "formatTaskDuration",
+      },
+    });
     expect(received.apiKey).toBeNull();
     expect(received.secret).toBeNull();
     expect(await readdir(path.join(dir, "development-workspaces"))).toEqual([
