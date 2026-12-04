@@ -69,13 +69,13 @@ test("expanded hologram fits the viewport and Escape restores the view", async (
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(viewport.height);
   const dialog = page.getByRole("dialog", { name: "Expanded agent hologram" });
   await expect(dialog).toBeVisible();
-  await dialog
-    .getByRole("button", { name: "Codex Engineering", exact: true })
-    .focus();
+  const fullscreen = dialog.getByRole("button", { name: "Browser fullscreen", exact: true });
+  const lastAgent = dialog.getByRole("button", { name: "Copilot Assistance", exact: true });
+  await lastAgent.focus();
   await page.keyboard.press("Tab");
-  await expect(
-    dialog.getByRole("button", { name: "Browser fullscreen", exact: true }),
-  ).toBeFocused();
+  await expect(fullscreen).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(lastAgent).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(
     page.getByRole("button", { name: "Expand hologram" }),

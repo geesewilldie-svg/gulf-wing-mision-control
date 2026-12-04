@@ -94,10 +94,10 @@ test("dashboard tabs receive saved updates without loops and reject malformed in
     other.getByRole("button", { name: "Claude Research", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await other
-    .getByRole("button", { name: "Hermes Operations", exact: true })
+    .getByRole("button", { name: "Obsidian Knowledge", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Hermes Operations", exact: true }),
+    page.getByRole("button", { name: "Obsidian Knowledge", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await other.evaluate(
     (key) => localStorage.setItem(key, "{invalid"),
@@ -107,7 +107,7 @@ test("dashboard tabs receive saved updates without loops and reject malformed in
     page.getByRole("alert", { name: "Workspace storage" }),
   ).toContainText("last valid view");
   await expect(
-    page.getByRole("button", { name: "Hermes Operations", exact: true }),
+    page.getByRole("button", { name: "Obsidian Knowledge", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await other.close();
 });

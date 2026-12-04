@@ -326,9 +326,11 @@ test.describe("laptop shared workspace", () => {
     await expect(
       page.getByRole("heading", { name: "Discard this pending change" }),
     ).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Hermes Operations", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
+    const selectedAgent = page.getByRole("complementary", {
+      name: "Selected agent details",
+    });
+    await expect(selectedAgent.getByRole("heading", { name: "Hermes", exact: true })).toBeVisible();
+    await expect(selectedAgent.getByText("Hermes is a saved legacy demo role.", { exact: false })).toBeVisible();
     await device.close();
   });
 
