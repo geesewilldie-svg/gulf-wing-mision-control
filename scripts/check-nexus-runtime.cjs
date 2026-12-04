@@ -115,7 +115,14 @@ const listen = (s) =>
   });
   child = spawn(
     process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "--port", "3033"],
+    [
+      "node_modules/next/dist/bin/next",
+      "start",
+      "--hostname",
+      "127.0.0.1",
+      "--port",
+      "3033",
+    ],
     {
       cwd: process.cwd(),
       env: {
@@ -123,17 +130,27 @@ const listen = (s) =>
         GW_SYNC_DATA_DIR: root,
         GW_NEXUS_MODEL: "",
       },
-      stdio: "ignore",
+      stdio: ["ignore", "ignore", "inherit"],
     },
   );
+  let serverError;
+  child.once("error", (error) => { serverError = error; });
   const base = "http://127.0.0.1:3033";
-  for (let i = 0; i < 80; i++) {
+  const deadline = Date.now() + 15_000;
+  let ready = false;
+  while (Date.now() < deadline) {
+    if (serverError) throw serverError;
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw Error("Fixture Next server exited before becoming ready");
     try {
-      const r = await fetch(base);
-      if (r.ok) break;
+      const response = await fetch(base, { signal: AbortSignal.timeout(1000) });
+      ready = response.ok;
+      await response.body?.cancel();
+      if (ready) break;
     } catch {}
     await new Promise((r) => setTimeout(r, 100));
   }
+  if (!ready) throw Error("Fixture Next server did not become ready on 127.0.0.1:3033");
   const paired = await fetch(base + "/api/sync/session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
