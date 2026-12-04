@@ -76,7 +76,7 @@ export default function CandidateVerification({
             {profile.label} v{profile.contract.version}: {profile.contract.cases.length}{" "}
             fixed checks with results evaluated outside the candidate.
           </p>
-          <label>
+          <label className="business-check">
             <input
               type="checkbox"
               checked={consent === identity}
@@ -86,26 +86,28 @@ export default function CandidateVerification({
             I approve one independent {profile.consentName} contract check of
             this exact candidate.
           </label>
-          <button
-            disabled={
-              disabled ||
-              !allowed ||
-              consent !== identity ||
-              verifications.some((v) => v.state === "running") ||
-              supplied.some((r) => r.state === "running")
-            }
-            onClick={() => {
-              setConsent("");
-              setPreview(null);
-              void mutate({
-                op: "candidate.verify",
-                ...payload,
-                confirmIndependent: true,
-              });
-            }}
-          >
-            Run independent verification
-          </button>
+          <div className="nexus-actions">
+            <button
+              disabled={
+                disabled ||
+                !allowed ||
+                consent !== identity ||
+                verifications.some((v) => v.state === "running") ||
+                supplied.some((r) => r.state === "running")
+              }
+              onClick={() => {
+                setConsent("");
+                setPreview(null);
+                void mutate({
+                  op: "candidate.verify",
+                  ...payload,
+                  confirmIndependent: true,
+                });
+              }}
+            >
+              Run independent verification
+            </button>
+          </div>
         </>
       )}
       {latest && (
@@ -116,26 +118,33 @@ export default function CandidateVerification({
             failed
           </p>
           {latest.report.error && <p>{latest.report.error}</p>}
-          {latest.report.tests?.map((t, i) => (
-            <p key={i}>
-              {t.name}: {t.status}
-              {t.detail ? " — " + t.detail : ""}
-            </p>
-          ))}
-          <button
-            disabled={disabled || !current}
-            onClick={async () => {
-              setStageConsent("");
-              const r = await mutate({
-                op: "candidate.package.preview",
-                ...payload,
-                verificationId: latest.id,
-              });
-              if (r?.manifestHash) setPreview({ ...r, identity });
-            }}
-          >
-            Preview inactive package
-          </button>
+          {!!latest.report.tests?.length && (
+            <details>
+              <summary>Verification case results</summary>
+              {latest.report.tests.map((t, i) => (
+                <p key={i}>
+                  {t.name}: {t.status}
+                  {t.detail ? " — " + t.detail : ""}
+                </p>
+              ))}
+            </details>
+          )}
+          <div className="nexus-actions">
+            <button
+              disabled={disabled || !current}
+              onClick={async () => {
+                setStageConsent("");
+                const r = await mutate({
+                  op: "candidate.package.preview",
+                  ...payload,
+                  verificationId: latest.id,
+                });
+                if (r?.manifestHash) setPreview({ ...r, identity });
+              }}
+            >
+              Preview inactive package
+            </button>
+          </div>
         </>
       )}
       {preview?.identity === identity && (
@@ -149,7 +158,7 @@ export default function CandidateVerification({
           <p style={{ overflowWrap: "anywhere" }}>
             Package SHA-256: {preview.manifestHash}
           </p>
-          <label>
+          <label className="business-check">
             <input
               type="checkbox"
               checked={stageConsent === preview.manifestHash}
@@ -159,24 +168,26 @@ export default function CandidateVerification({
             />
             I approve storing this exact package as inactive.
           </label>
-          <button
-            disabled={
-              disabled || !current || stageConsent !== preview.manifestHash
-            }
-            onClick={async () => {
-              setStageConsent("");
-              const r = await mutate({
-                op: "candidate.package.stage",
-                ...payload,
-                verificationId: latest!.id,
-                previewHash: preview.manifestHash,
-                confirmStage: true,
-              });
-              if (r) setPreview(null);
-            }}
-          >
-            Stage inactive package
-          </button>
+          <div className="nexus-actions">
+            <button
+              disabled={
+                disabled || !current || stageConsent !== preview.manifestHash
+              }
+              onClick={async () => {
+                setStageConsent("");
+                const r = await mutate({
+                  op: "candidate.package.stage",
+                  ...payload,
+                  verificationId: latest!.id,
+                  previewHash: preview.manifestHash,
+                  confirmStage: true,
+                });
+                if (r) setPreview(null);
+              }}
+            >
+              Stage inactive package
+            </button>
+          </div>
         </>
       )}
     </section>

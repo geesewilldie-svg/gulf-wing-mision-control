@@ -275,6 +275,14 @@ async function verifyAndStage(
       exact: true,
     }),
   ).toBeVisible();
+  if (profile === "task duration") {
+    const details = card.getByText("Verification case results", { exact: true });
+    const durationCheck = card.getByText("day boundary: passed", { exact: true });
+    await expect(durationCheck).toBeHidden();
+    await details.click();
+    await expect(durationCheck).toBeVisible();
+    await details.click();
+  }
   await card
     .getByRole("button", { name: "Preview inactive package", exact: true })
     .click();
