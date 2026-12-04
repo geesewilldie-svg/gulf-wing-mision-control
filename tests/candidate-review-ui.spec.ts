@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type BrowserContext, type Page } from "@playwright/test";
 import { createHash } from "node:crypto";
 import {
   createTask,
@@ -6,7 +6,7 @@ import {
   snapshot,
 } from "../lib/server/foundation/store";
 import { fixtureRole } from "./helpers/access";
-function seed(usd = false) {
+function seed(profile?: "USD" | "task duration") {
   const old = process.env.GW_SYNC_DATA_DIR;
   process.env.GW_SYNC_DATA_DIR = process.env.GW_SYNC_TEST_ROOT!;
   try {
@@ -25,7 +25,7 @@ function seed(usd = false) {
       ],
       testNotes: "Not run",
     };
-    if (usd)
+    if (profile === "USD")
       candidate.files = [
         {
           path: "src/format-currency.ts",
@@ -38,9 +38,22 @@ function seed(usd = false) {
             'import test from "node:test";import assert from "node:assert/strict";import {formatCurrency} from "../src/format-currency.js";test("USD",()=>assert.equal(formatCurrency(12),"$12.00"));',
         },
       ];
+    if (profile === "task duration")
+      candidate.files = [
+        {
+          path: "src/format-task-duration.ts",
+          content:
+            'export function formatTaskDuration(minutes: number) { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) throw new RangeError("minutes"); return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"; }',
+        },
+        {
+          path: "tests/duration.test.ts",
+          content:
+            'import test from "node:test";import assert from "node:assert/strict";import {formatTaskDuration} from "../src/format-task-duration.js";test("duration",()=>assert.equal(formatTaskDuration(60),"1h 00m"));',
+        },
+      ];
     const id = createTask({
       request:
-        (usd ? "USD verification fixture " : "Review fixture ") +
+        (profile ? profile + " verification fixture " : "Review fixture ") +
         test.info().project.name,
       scope: "Personal",
       mode: "development",
@@ -188,11 +201,18 @@ test("candidate operations reject display-only and cross-origin requests", async
   ).toBe(403);
 });
 
-test("independent verification previews and stages only an inactive package, with revocation after task pause", async ({
-  page,
-  context,
-}) => {
-  const task = seed(true);
+for (const profile of ["USD", "task duration"] as const) {
+  test(profile + " verification previews and stages an inactive package", ({ page, context }) =>
+    verifyAndStage(page, context, profile),
+  );
+}
+
+async function verifyAndStage(
+  page: Page,
+  context: BrowserContext,
+  profile: "USD" | "task duration",
+) {
+  const task = seed(profile);
   await fixtureRole(context);
   await page.goto("/nexus");
   await page.getByRole("button", { name: "Foundation", exact: true }).click();
@@ -221,6 +241,24 @@ test("independent verification previews and stages only an inactive package, wit
       exact: true,
     }),
   ).toBeVisible();
+  if (profile === "task duration") {
+    const { candidateReviews } = await (await context.request.get("/api/sync/foundation")).json();
+    const review = candidateReviews.find((entry: { taskId: string }) => entry.taskId === task.id);
+    const stale = await context.request.post("/api/sync/foundation", {
+      data: {
+        op: "candidate.verify",
+        reviewId: review.id,
+        reviewRevision: review.revision,
+        candidateHash: review.candidateHash,
+        taskRevision: task.revision,
+        profileId: "task-duration-v1",
+        profileVersion: 0,
+        confirmIndependent: true,
+      },
+    });
+    expect(stale.status()).toBe(409);
+    expect((await stale.json()).error).toContain("verification profile changed");
+  }
   const verify = card.getByRole("button", {
     name: "Run independent verification",
     exact: true,
@@ -228,12 +266,12 @@ test("independent verification previews and stages only an inactive package, wit
   await expect(verify).toBeDisabled();
   await card
     .getByLabel(
-      "I approve one independent USD contract check of this exact candidate.",
+      `I approve one independent ${profile} contract check of this exact candidate.`,
     )
     .check();
   await verify.click();
   await expect(
-    card.getByText("Independent verification: passed · 15 passed · 0 failed", {
+    card.getByText(`Independent verification: passed · ${profile === "USD" ? 15 : 14} passed · 0 failed`, {
       exact: true,
     }),
   ).toBeVisible();
@@ -253,7 +291,6 @@ test("independent verification previews and stages only an inactive package, wit
     name: "Inactive packages",
     exact: true,
   });
-  await expect(inventory.getByText(/Package: inactive/)).toBeVisible();
   const state = await (
     await context.request.get("/api/sync/foundation")
   ).json();
@@ -268,6 +305,24 @@ test("independent verification previews and stages only an inactive package, wit
     name: "Package: " + pkgForActivation.id,
     exact: true,
   });
+  await expect(packageCard.getByText(/Package: inactive/)).toBeVisible();
+  if (profile === "task duration") {
+    expect(pkgForActivation.profileId).toBe("task-duration-v1");
+    await expect(packageCard.getByRole("button", { name: "Preview isolated activation" })).toHaveCount(0);
+    const rejected = await context.request.post("/api/sync/foundation", {
+      data: {
+        op: "utility.preview",
+        scope: "Personal",
+        packageId: pkgForActivation.id,
+        packageRevision: pkgForActivation.revision,
+        bindingRevision: 0,
+      },
+    });
+    expect(rejected.status()).toBe(409);
+    await packageCard.getByRole("button", { name: "Revoke inactive package" }).click();
+    await expect(packageCard.getByText(/Package: revoked/)).toBeVisible();
+    return;
+  }
   await packageCard
     .getByRole("button", { name: "Preview isolated activation", exact: true })
     .click();
@@ -355,4 +410,4 @@ test("independent verification previews and stages only an inactive package, wit
   await expect(
     inventory.getByText(/USD tool: built-in formatter/),
   ).toBeVisible();
-});
+}

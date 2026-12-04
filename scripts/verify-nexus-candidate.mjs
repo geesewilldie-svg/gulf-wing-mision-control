@@ -1,8 +1,14 @@
 // Independent host-side contract oracles. Candidate test code is never loaded.
 import { createHash } from "node:crypto";
 import { parentPort, workerData } from "node:worker_threads";
-import contract from "../lib/foundation/usd-contract.json" with { type: "json" };
+import { selectVerificationProfile } from "../lib/foundation/verification-profiles.mjs";
 import { createGuest } from "./nexus-wasm-runtime.mjs";
+const profile = selectVerificationProfile(
+  workerData.candidate.files.map((file) => file.path),
+);
+if (!profile)
+  throw Error("The candidate must match exactly one independent verification profile.");
+const { contract } = profile;
 const guest = await createGuest(workerData.candidate, { sourceOnly: true });
 const { files, vm, evaluate, namespace } = guest;
 let report, module, fn, isRangeError;
@@ -13,11 +19,11 @@ try {
   );
   const file = "/candidate/" + contract.sourcePath.replace(/\.ts$/, ".js");
   if (!files.has(file))
-    throw Error("USD contract requires " + contract.sourcePath);
+    throw Error("Contract requires " + contract.sourcePath);
   module = namespace(evaluate(files.get(file), file, { type: "module" }));
   fn = vm.getProp(module, contract.exportName);
   if (vm.typeof(fn) !== "function")
-    throw Error("USD contract requires exported formatCurrency function");
+    throw Error("Contract requires exported function " + contract.exportName);
   const inputs = {
     "negative-zero": -0,
     nan: NaN,
@@ -70,7 +76,7 @@ try {
           ? ""
           : check.errorName
             ? "Expected RangeError"
-            : "Returned value did not match the fixed USD contract",
+            : "Returned value did not match the fixed contract",
       });
     } finally {
       input.dispose();
@@ -91,7 +97,7 @@ try {
     failed: tests.length - passed,
     tests,
     testFiles: [],
-    scope: "independent host-side USD contract checks",
+    scope: profile.scope,
     installation: "not-performed",
     network: "unavailable",
     filesystem: "unavailable",

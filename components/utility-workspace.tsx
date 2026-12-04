@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import usd from "@/lib/foundation/usd-contract.json";
 import {
   scopes,
   type Scope,
@@ -20,7 +21,7 @@ export default function UtilityWorkspace({
     [consent, setConsent] = useState(""),
     [result, setResult] = useState<any>(null);
   const binding = data.utilityBindings?.find(
-    (b) => b.scope === scope && b.profileId === "usd-format-v1",
+    (b) => b.scope === scope && b.profileId === usd.id,
   );
   const rev = binding?.revision || 0;
   const active = binding?.packageId || null;
@@ -130,27 +131,29 @@ export default function UtilityWorkspace({
               Candidate SHA-256: {p.candidateHash} · package SHA-256:{" "}
               {p.manifestHash}
             </p>
-            <button
-              disabled={
-                disabled ||
-                p.state !== "inactive" ||
-                p.id === active ||
-                ownerScope !== scope
-              }
-              onClick={async () => {
-                setConsent("");
-                const r = await mutate({
-                  op: "utility.preview",
-                  scope,
-                  packageId: p.id,
-                  packageRevision: p.revision,
-                  bindingRevision: rev,
-                });
-                if (r?.proposal) setPreview(r);
-              }}
-            >
-              Preview isolated activation
-            </button>
+            {p.profileId === usd.id && p.profileVersion === usd.version && (
+              <button
+                disabled={
+                  disabled ||
+                  p.state !== "inactive" ||
+                  p.id === active ||
+                  ownerScope !== scope
+                }
+                onClick={async () => {
+                  setConsent("");
+                  const r = await mutate({
+                    op: "utility.preview",
+                    scope,
+                    packageId: p.id,
+                    packageRevision: p.revision,
+                    bindingRevision: rev,
+                  });
+                  if (r?.proposal) setPreview(r);
+                }}
+              >
+                Preview isolated activation
+              </button>
+            )}
             <button
               disabled={disabled || p.state !== "inactive"}
               onClick={() =>

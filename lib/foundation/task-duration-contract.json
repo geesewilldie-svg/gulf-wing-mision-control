@@ -1,0 +1,22 @@
+{
+  "id": "task-duration-v1",
+  "version": 1,
+  "sourcePath": "src/format-task-duration.ts",
+  "exportName": "formatTaskDuration",
+  "cases": [
+    { "name": "zero minutes", "input": 0, "expected": "0h 00m" },
+    { "name": "single minute", "input": 1, "expected": "0h 01m" },
+    { "name": "last minute before an hour", "input": 59, "expected": "0h 59m" },
+    { "name": "exact hour", "input": 60, "expected": "1h 00m" },
+    { "name": "hour and single minute", "input": 61, "expected": "1h 01m" },
+    { "name": "multiple hours", "input": 754, "expected": "12h 34m" },
+    { "name": "day boundary", "input": 1440, "expected": "24h 00m" },
+    { "name": "maximum duration", "input": 10080, "expected": "168h 00m" },
+    { "name": "reject over one week", "input": 10081, "errorName": "RangeError" },
+    { "name": "reject negative minutes", "input": -1, "errorName": "RangeError" },
+    { "name": "reject fractional minutes", "input": 2.5, "errorName": "RangeError" },
+    { "name": "reject NaN", "input": "nan", "errorName": "RangeError" },
+    { "name": "reject positive infinity", "input": "infinity", "errorName": "RangeError" },
+    { "name": "reject negative infinity", "input": "negative-infinity", "errorName": "RangeError" }
+  ]
+}

@@ -1,7 +1,10 @@
 "use client";
 import { useState } from "react";
 import type { FoundationSnapshot, NexusTask } from "@/lib/foundation/contracts";
-import contract from "@/lib/foundation/usd-contract.json";
+import {
+  selectVerificationProfile,
+  verificationProfiles,
+} from "@/lib/foundation/verification-profiles.mjs";
 type Review = NonNullable<FoundationSnapshot["candidateReviews"]>[number];
 export default function CandidateVerification({
   task,
@@ -34,18 +37,24 @@ export default function CandidateVerification({
       r.reviewId === review.id &&
       r.candidateHash === review.candidateHash,
   );
+  const profile = selectVerificationProfile(sourcePaths);
   const latest = verifications.find((v) => v.taskId === task.id);
-  const identity = `${review.id}:${review.revision}:${task.revision}:${review.candidateHash}:${latestSupplied?.id}:${latest?.id}`;
+  const identity = `${review.id}:${review.revision}:${task.revision}:${review.candidateHash}:${latestSupplied?.id}:${latest?.id}:${profile?.contract.id}:${profile?.contract.version}`;
   const payload = {
     reviewId: review.id,
     reviewRevision: review.revision,
     taskRevision: task.revision,
     candidateHash: review.candidateHash,
+    profileId: profile?.contract.id,
+    profileVersion: profile?.contract.version,
   };
   const allowed =
     review.state === "accepted-for-tests" && latestSupplied?.state === "passed";
   const current =
     latest?.state === "passed" &&
+    latest.profileId === profile?.contract.id &&
+    latest.profileVersion === profile?.contract.version &&
+    latest.reviewId === review.id &&
     latest.candidateHash === review.candidateHash &&
     latest.taskRevision === task.revision &&
     latest.reviewRevision === review.revision &&
@@ -53,18 +62,20 @@ export default function CandidateVerification({
   return (
     <section aria-label="Independent verification">
       <h4>Independent verification and inactive package</h4>
-      <p>
-        USD formatter v1: {contract.cases.length} fixed host-side checks.
-        Candidate test code is not used for these decisions. This is a sampled
-        behavior contract, not proof of correctness for every input.
-      </p>
-      {!sourcePaths.includes(contract.sourcePath) ? (
+      {!profile ? (
         <p>
-          No independent profile supports this candidate yet. The first profile
-          requires {contract.sourcePath} exporting {contract.exportName}.
+          Independent verification requires exactly one supported source file.
+          Supported files are{" "}
+          {verificationProfiles
+            .map(({ contract }) => contract.sourcePath)
+            .join(" or ")}.
         </p>
       ) : (
         <>
+          <p>
+            {profile.label} v{profile.contract.version}: {profile.contract.cases.length}{" "}
+            fixed checks with results evaluated outside the candidate.
+          </p>
           <label>
             <input
               type="checkbox"
@@ -72,8 +83,8 @@ export default function CandidateVerification({
               disabled={!allowed || disabled}
               onChange={(e) => setConsent(e.target.checked ? identity : "")}
             />
-            I approve one independent USD contract check of this exact
-            candidate.
+            I approve one independent {profile.consentName} contract check of
+            this exact candidate.
           </label>
           <button
             disabled={

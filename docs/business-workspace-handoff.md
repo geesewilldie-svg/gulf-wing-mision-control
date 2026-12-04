@@ -2,6 +2,12 @@
 
 Prepared November 30, 2026. Finish the active update in the existing session, then start the next phase in the intended ChatGPT Business workspace. This note contains no credentials. Do not merge/delete a personal workspace or assume chats, projects, tools, environments or plan limits automatically transfer. Confirm Business workspace membership, available Codex features/limits and repository connections in that account. Chat subscriptions, API use and app hosting are separate concerns; no plan-specific allowance has been verified here.
 
+## Nexus Windows acceptance and Phase 5
+
+The selected-file and draft workflow passed on Julians in Edge using an isolated production build of Nexus `eb3b0e7`. The reviewed draft was recovered byte for byte after restarting the test host. Retrying returned the same draft and left one copy. The fixture source, live process and existing local changes were preserved.
+
+Phase 5 adds the task-duration contract to the independent candidate verification and inactive package workflow. A Controller can verify, archive and revoke that utility through Foundation. The manual activation tool remains USD-specific. See [independent verification and staging](architecture/nexus-independent-verification.md).
+
 ## Latest company setup increment — December 2, 2026
 
 Turnovers `codex/cleaning-saas-foundation` now includes `8ba7ded`: scoped company-bound manager display setup (name, public support email, default scheduling zone), visible company context, future report-name snapshots and new scheduling defaults. Existing reports/times remain unchanged. Identity/domains/service keys and role grants are not editable; unbound pilot conversion, stale writes and corrupt/foreign/colliding retained records are refused. The guide links existing staff/customer invitation and property/service tools, not a new provisioning/admin console. See `platform/docs/COMPANY_SETUP.md` and `commercial/CURRENT_RELEASE.md` in the employee repo.

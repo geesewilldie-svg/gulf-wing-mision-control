@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import contract from "../../foundation/usd-contract.json";
+import { selectVerificationProfile } from "../../foundation/verification-profiles.mjs";
 import { withStore } from "./store";
 import { savedCandidate } from "./candidate-validation";
 import {
@@ -91,20 +91,28 @@ function currentEvidence(db: DatabaseSync, input: any) {
     sr.state !== "passed"
   )
     throw new SyncError(409, "Supplied test evidence is invalid.");
-  if (!artifact.candidate.files.some((f) => f.path === contract.sourcePath))
+  const profile = selectVerificationProfile(
+    artifact.candidate.files.map((file) => file.path),
+  );
+  if (!profile)
     throw new SyncError(
       409,
-      "No independent verification profile supports this candidate. USD v1 requires " +
-        contract.sourcePath,
+      "The candidate must match exactly one independent verification profile.",
     );
-  return { task, review, supplied, ...artifact };
+  if (
+    (input.profileId !== undefined && input.profileId !== profile.contract.id) ||
+    (input.profileVersion !== undefined &&
+      input.profileVersion !== profile.contract.version)
+  )
+    throw new SyncError(409, "The selected verification profile changed.");
+  return { task, review, supplied, profile, ...artifact };
 }
 export async function verifyReviewedCandidate(
   input: any,
   signal?: AbortSignal,
 ) {
   if (input.confirmIndependent !== true)
-    throw new SyncError(400, "Confirm one independent USD contract run.");
+    throw new SyncError(400, "Confirm one independent contract run.");
   const ticket = transaction((db) => {
     const evidence = currentEvidence(db, input);
     if (db.prepare("SELECT id FROM utility_runs WHERE state='running'").get())
@@ -130,13 +138,14 @@ export async function verifyReviewedCandidate(
       evidence.review.revision,
       evidence.hash,
       evidence.supplied.id,
-      contract.id,
-      contract.version,
+      evidence.profile.contract.id,
+      evidence.profile.contract.version,
       now,
       now,
     );
     return { id, ...evidence };
   });
+  const { contract } = ticket.profile;
   let report: CandidateTestReport;
   try {
     report = await executeIndependentVerification(ticket.candidate, signal);
@@ -150,7 +159,7 @@ export async function verifyReviewedCandidate(
       failed: 0,
       tests: [],
       testFiles: [],
-      scope: "independent host-side USD contract checks",
+      scope: ticket.profile.scope,
       installation: "not-performed",
       network: "unavailable",
       filesystem: "unavailable",
@@ -180,13 +189,14 @@ export async function verifyReviewedCandidate(
       db,
       ticket.task.id,
       "candidate.independent-" + state,
-      "Fixed host-side USD checks recorded. No package staged or activated.",
+      `Fixed host-side checks recorded for ${ticket.profile.label}. No package staged or activated.`,
     );
     return { verificationId: ticket.id, state };
   });
 }
 function preview(db: DatabaseSync, input: any) {
   const evidence = currentEvidence(db, input);
+  const { contract, scope } = evidence.profile;
   if (typeof input.verificationId !== "string")
     throw new SyncError(400, "Select a current independent verification.");
   const v = db
@@ -220,7 +230,7 @@ function preview(db: DatabaseSync, input: any) {
     report.profileVersion !== contract.version ||
     report.profileHash !==
       createHash("sha256").update(JSON.stringify(contract)).digest("hex") ||
-    report.scope !== "independent host-side USD contract checks" ||
+    report.scope !== scope ||
     report.state !== "passed" ||
     report.passed !== contract.cases.length ||
     report.failed !== 0
@@ -285,8 +295,8 @@ export function stageCandidatePackage(input: any) {
         .get(
           manifest.taskId,
           manifest.candidateHash,
-          contract.id,
-          contract.version,
+          manifest.profile.id,
+          manifest.profile.version,
         )
     )
       throw new SyncError(
@@ -303,8 +313,8 @@ export function stageCandidatePackage(input: any) {
       manifest.taskRevision,
       input.verificationId,
       manifest.candidateHash,
-      contract.id,
-      contract.version,
+      manifest.profile.id,
+      manifest.profile.version,
       JSON.stringify(manifest),
       manifestHash,
       now,

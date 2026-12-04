@@ -344,3 +344,36 @@ test("an object with a forged RangeError name fails independent type checks", as
   expect(r.state).toBe("failed");
   expect(r.failed).toBe(3);
 });
+
+test("task-duration verification detects a candidate that wraps after 24 hours", async () => {
+  const durationCandidate = {
+    summary: "Task duration formatter",
+    files: [
+      {
+        path: "src/format-task-duration.ts",
+        content:
+          'export function formatTaskDuration(minutes: number) { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) throw new RangeError("minutes"); return (Math.floor(minutes / 60) % 24) + "h " + String(minutes % 60).padStart(2, "0") + "m"; }',
+      },
+      {
+        path: "tests/duration.test.ts",
+        content:
+          'import test from "node:test";import assert from "node:assert/strict";import {formatTaskDuration} from "../src/format-task-duration.js";test("duration",()=>assert.equal(formatTaskDuration(60),"1h 00m"));',
+      },
+    ],
+    testNotes: "Fixture",
+  };
+  expect((await executeCandidateTests(durationCandidate)).state).toBe("passed");
+  const verification = await executeIndependentVerification(durationCandidate);
+  expect(verification).toMatchObject({
+    profileId: "task-duration-v1",
+    state: "failed",
+    passed: 12,
+    failed: 2,
+  });
+  expect(verification.tests.filter((check) => check.status === "failed").map((check) => check.name))
+    .toEqual(["day boundary", "maximum duration"]);
+  await expect(executeIndependentVerification({
+    ...durationCandidate,
+    files: [...durationCandidate.files, candidate.files[0]],
+  })).rejects.toThrow("exactly one independent verification profile");
+});

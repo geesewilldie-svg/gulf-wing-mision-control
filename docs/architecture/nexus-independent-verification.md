@@ -1,10 +1,19 @@
-# Independent USD checks and inactive package staging
+# Independent checks and inactive package staging
 
-This delivery adds one explicit behavior contract, not a universal code reviewer or live self-updater. The first profile is `usd-format-v1`, version 1, for `src/format-currency.ts` exporting `formatCurrency(number)`. Unsupported candidates stay unverified and cannot be staged through this flow.
+Nexus supports two fixed behavior contracts for independently verifying and archiving candidate utilities.
+
+| Profile | Candidate source | Export |
+| --- | --- | --- |
+| `usd-format-v1` | `src/format-currency.ts` | `formatCurrency(number)` |
+| `task-duration-v1` | `src/format-task-duration.ts` | `formatTaskDuration(number)` |
+
+A candidate must include exactly one supported source path. The Controller reviews the identified profile before authorizing the run. Unknown or ambiguous source paths cannot enter independent verification or staging.
+
+The task-duration profile accepts whole minutes from 0 through 10,080 and returns elapsed hours and two-digit minutes, for example `1h 01m` for 61 minutes and `24h 00m` for 1,440. Its 14 host-side cases cover zero, leading zeroes, hour/day boundaries, the one-week limit, and RangeError for negative, fractional, nonfinite and over-limit values. Passing candidates may be archived and revoked. The separate manual activation tool supports USD only.
 
 ## Independent evidence
 
-After static validation, owner review and passing supplied tests, the owner can confirm **Run independent verification**. The expected results in `lib/foundation/usd-contract.json` were written separately from the candidate. Fifteen cases cover zero, whole/fractional amounts, grouping, negative amounts, both rounding directions, positive/negative half cents, preserved negative zero, tiny positive/negative amounts, and RangeError for NaN and both infinities. The profile explicitly preserves negative zero according to this USD contract; it does not silently change the candidate's output policy.
+After static validation, owner review and passing supplied tests, the owner can confirm **Run independent verification**. Each profile has expected results written separately from the candidate. The fifteen cases in `lib/foundation/usd-contract.json` cover zero, whole/fractional amounts, grouping, negative amounts, both rounding directions, positive/negative half cents, preserved negative zero, tiny positive/negative amounts, and RangeError for NaN and both infinities. The profile explicitly preserves negative zero according to this USD contract; it does not silently change the candidate's output policy.
 
 Only candidate `src/` TypeScript enters a fresh QuickJS WebAssembly guest. Candidate test files and test/assert shims are not loaded. Trusted host code calls the exported function with numeric inputs, reads primitive string returns or error names plus a captured RangeError-prototype check, compares them to fixed host-side expectations and computes results outside the guest. Modifying guest JSON, assertions or prototypes cannot change those host comparisons. This detects sampled behavior defects, not every possible defect or deliberate case-specific implementation. The trusted Intl bridge/runtime remain shared dependencies, not independently certified implementations.
 

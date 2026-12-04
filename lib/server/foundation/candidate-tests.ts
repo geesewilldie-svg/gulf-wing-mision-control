@@ -1,4 +1,4 @@
-import contract from "../../foundation/usd-contract.json";
+import { selectVerificationProfile } from "../../foundation/verification-profiles.mjs";
 import { Worker } from "node:worker_threads";
 import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
@@ -32,6 +32,13 @@ async function executeIsolatedWorker(
 ): Promise<CandidateTestReport> {
   validateCandidate(candidate);
   signal?.throwIfAborted();
+  const profile = independent
+    ? selectVerificationProfile(candidate.files.map((file) => file.path))
+    : undefined;
+  if (independent && !profile)
+    throw Error(
+      "The candidate must match exactly one independent verification profile.",
+    );
   return new Promise((resolve, reject) => {
     const options = {
       workerData: { candidate },
@@ -80,15 +87,15 @@ async function executeIsolatedWorker(
         r.tests.length < 1 ||
         r.tests.length > 50 ||
         r.installation !== "not-performed" ||
-        (independent &&
-          (r.profileId !== contract.id ||
-            r.profileVersion !== contract.version ||
+        (profile &&
+          (r.profileId !== profile.contract.id ||
+            r.profileVersion !== profile.contract.version ||
             r.profileHash !==
               createHash("sha256")
-                .update(JSON.stringify(contract))
+                .update(JSON.stringify(profile.contract))
                 .digest("hex") ||
-            r.tests.length !== contract.cases.length ||
-            r.scope !== "independent host-side USD contract checks")) ||
+            r.tests.length !== profile.contract.cases.length ||
+            r.scope !== profile.scope)) ||
         r.passed + r.failed !== r.tests.length ||
         r.tests.some(
           (t: any) =>
