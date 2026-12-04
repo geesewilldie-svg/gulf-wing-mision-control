@@ -44,3 +44,7 @@ Production webpack build and TypeScript passed. The regression run completed wit
 ### Default build compatibility fix
 
 The initial conditional worker filename failed Turbopack resolution on the operator's laptop. Worker selection now branches between two constructors with literal script paths, preserving the same data, limits and isolation. The module error was reproduced locally; after the fix and clearing this workspace's disposable cache from earlier denied builds, the default `npm run build` (Turbopack) passed. TypeScript and all six desktop/mobile review/verification/staging/access scenarios passed against that Turbopack production build. The existing default-build GitHub workflow now also runs on pushes to `feat/nexus-agent-router`; native Windows rebuild remains the next operator check. No schema, dependency or candidate changes are part of this fix.
+
+### Task-duration verification on Windows — December 3, 2026
+
+The production build of `b43fde2` succeeded in a disposable Windows checkout. All 32 `candidate-promotion` and `candidate-review-ui` browser checks passed in headless Edge across desktop and mobile viewport profiles, including the task-duration verification and inactive archive paths. The fixtures used a separate loopback host and synthetic records. The existing Nexus app still returned HTTP 200 afterward; its installation and records were not changed. This verifies these Windows browser workflows in isolation, not deployment to the running app, physical Android acceptance, or live model and voice behavior.
