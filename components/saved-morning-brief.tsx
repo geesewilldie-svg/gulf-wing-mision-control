@@ -11,6 +11,7 @@ export default function SavedMorningBrief({
   const [date, setDate] = useState(""),
     [zone, setZone] = useState(timezone),
     [brief, setBrief] = useState<MorningBrief | null>(null),
+    [dismissedAt, setDismissedAt] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const pending = useRef<AbortController | null>(null);
@@ -18,6 +19,7 @@ export default function SavedMorningBrief({
     pending.current?.abort();
     pending.current = null;
     setBrief(null);
+    setDismissedAt(null);
     setBusy(false);
     setMessage("");
   }
@@ -47,6 +49,7 @@ export default function SavedMorningBrief({
     pending.current = controller;
     setBusy(true);
     setBrief(null);
+    setDismissedAt(null);
     setMessage("");
     const selected = { date, timezone: zone };
     try {
@@ -78,6 +81,12 @@ export default function SavedMorningBrief({
       )
         throw Error("The saved brief response is unsupported.");
       setBrief(b);
+      const receiptTime = data.display?.dismissedAt;
+      if (
+        typeof receiptTime === "string" &&
+        Number.isFinite(Date.parse(receiptTime))
+      )
+        setDismissedAt(receiptTime);
     } catch (error) {
       if (!controller.signal.aborted) setMessage((error as Error).message);
     } finally {
@@ -145,6 +154,19 @@ export default function SavedMorningBrief({
             {brief.late ? "Generated late" : "Generated on schedule"}
           </p>
           <p>Historical snapshot, not current task or calendar verification.</p>
+          {dismissedAt && (
+            <p>
+              Dismissed on paired controllers ·{" "}
+              <time dateTime={dismissedAt}>
+                {new Intl.DateTimeFormat(undefined, {
+                  timeZone: brief.timezone,
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(new Date(dismissedAt))}
+              </time>
+            </p>
+          )}
+
           <label style={{ display: "grid", gap: "var(--nexus-space-2, 8px)" }}>
             Saved brief text
             <textarea

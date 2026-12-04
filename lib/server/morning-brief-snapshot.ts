@@ -62,12 +62,34 @@ export async function readSavedMorningFile(
   parent: string,
   identity?: { date: string; timezone: string },
 ): Promise<MorningBrief | null> {
+  try {
+    return await readMorningRecord(file, parent, 300000, (value) =>
+      project(
+        value,
+        identity?.date ?? value?.date,
+        identity?.timezone ?? value?.timezone,
+      ),
+    );
+  } catch {
+    throw new SyncError(
+      503,
+      "The saved morning brief cannot be read. Existing data was preserved.",
+    );
+  }
+}
+
+export async function readMorningRecord<T>(
+  file: string,
+  parent: string,
+  limit: number,
+  validate: (value: any) => T,
+): Promise<T | null> {
   let handle;
   try {
     const dir = await fs.lstat(/* turbopackIgnore: true */ parent);
     if (!dir.isDirectory() || dir.isSymbolicLink()) throw Error();
     const before = await fs.lstat(/* turbopackIgnore: true */ file);
-    if (!before.isFile() || before.isSymbolicLink() || before.size > 300000)
+    if (!before.isFile() || before.isSymbolicLink() || before.size > limit)
       throw Error();
     handle = await fs.open(/* turbopackIgnore: true */ file, "r");
     const opened = await handle.stat();
@@ -92,20 +114,12 @@ export async function readSavedMorningFile(
       current.mtimeMs !== before.mtimeMs
     )
       throw Error();
-    const value = JSON.parse(
-      buffer.subarray(0, read.bytesRead).toString("utf8"),
-    );
-    return project(
-      value,
-      identity?.date ?? value?.date,
-      identity?.timezone ?? value?.timezone,
+    return validate(
+      JSON.parse(buffer.subarray(0, read.bytesRead).toString("utf8")),
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw new SyncError(
-      503,
-      "The saved morning brief cannot be read. Existing data was preserved.",
-    );
+    throw error;
   } finally {
     await handle?.close().catch(() => {});
   }
@@ -115,18 +129,37 @@ export async function publishMorningSnapshot(
 ): Promise<MorningBrief> {
   const result = project(value, value.date, value.timezone),
     file = filename(value.date, value.timezone);
-  await fs.mkdir(directory(), { recursive: true, mode: 0o700 });
-  const stat = await fs.lstat(directory());
-  if (!stat.isDirectory() || stat.isSymbolicLink())
-    throw new SyncError(
-      503,
-      "The dated morning brief directory is unavailable.",
-    );
   const bytes = Buffer.from(JSON.stringify(result));
   if (bytes.length > 300000)
     throw new SyncError(503, "The morning brief exceeds the snapshot limit.");
+  try {
+    return await publishMorningRecord(file, directory(), bytes, () =>
+      readMorningSnapshot(value.date, value.timezone),
+    );
+  } catch (error) {
+    if (error instanceof SyncError) throw error;
+    throw new SyncError(
+      503,
+      "Morning brief publication could not be confirmed. Existing dated snapshots were preserved; no overwrite was attempted.",
+    );
+  }
+}
+
+export async function publishMorningRecord<T>(
+  file: string,
+  parent: string,
+  bytes: Buffer,
+  readBack: () => Promise<T | null>,
+): Promise<T> {
+  await fs.mkdir(/* turbopackIgnore: true */ parent, {
+    recursive: true,
+    mode: 0o700,
+  });
+  const stat = await fs.lstat(/* turbopackIgnore: true */ parent);
+  if (!stat.isDirectory() || stat.isSymbolicLink())
+    throw Error("Invalid morning record directory");
   const temp = path.join(
-    directory(),
+    parent,
     "pending-" + randomBytes(16).toString("hex") + ".tmp",
   );
   let handle;
@@ -141,15 +174,9 @@ export async function publishMorningSnapshot(
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
     }
-    const saved = await readMorningSnapshot(value.date, value.timezone);
-    if (!saved) throw Error();
+    const saved = await readBack();
+    if (!saved) throw Error("Morning record could not be read back");
     return saved;
-  } catch (error) {
-    if (error instanceof SyncError) throw error;
-    throw new SyncError(
-      503,
-      "Morning brief publication could not be confirmed. Existing dated snapshots were preserved; no overwrite was attempted.",
-    );
   } finally {
     await handle?.close().catch(() => {});
     await fs

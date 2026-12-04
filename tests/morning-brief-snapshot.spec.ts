@@ -12,6 +12,10 @@ import {
   morningDue,
   type MorningBrief,
 } from "../lib/server/morning-brief";
+import {
+  dismissCurrentMorningBrief,
+  morningDisplayStatus,
+} from "../lib/server/morning-brief-dismissal";
 import { defaultBriefSettings } from "../lib/daily-brief";
 async function isolated(run: (dir: string) => Promise<void>) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "morning-snapshot-")),
@@ -183,4 +187,92 @@ test("legacy symlinks are refused while a valid dated snapshot survives corrupt 
     expect(await readMorning(new Date("2026-11-09T14:00:00Z"))).toEqual(brief);
     expect(await buildMorning(new Date("2026-11-09T14:00:00Z"))).toEqual(brief);
     expect(await fs.readFile(file, "utf8")).toBe("corrupt latest");
+  }));
+
+test("paired-controller dismissal has one durable receipt for the exact snapshot", async () =>
+  isolated(async (dir) => {
+    const settingsFile = path.join(dir, "daily-brief.json");
+    await fs.writeFile(
+      settingsFile,
+      JSON.stringify({ ...defaultBriefSettings(), timezone: brief.timezone }),
+    );
+    const now = new Date("2026-11-09T13:00:00Z");
+    const original = await publishMorningSnapshot(brief);
+    const before = await morningDisplayStatus(original);
+    expect(before).toMatchObject({ available: true, dismissedAt: null });
+    const hash = before!.snapshotHash;
+    const saved = await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        dismissCurrentMorningBrief(hash, new Date(now.getTime() + index)),
+      ),
+    );
+    expect(
+      saved.every((receipt) => receipt.dismissedAt === saved[0].dismissedAt),
+    ).toBe(true);
+    expect(await morningDisplayStatus(original)).toMatchObject({
+      dismissedAt: saved[0].dismissedAt,
+    });
+    expect(await readMorningSnapshot(brief.date, brief.timezone)).toEqual(
+      original,
+    );
+    const receipts = path.join(dir, "morning-brief-dismissals");
+    expect(await fs.readdir(receipts)).toEqual([hash + ".json"]);
+    expect(
+      await fs.readFile(path.join(receipts, hash + ".json"), "utf8"),
+    ).not.toContain(brief.text);
+
+    const nextDay = new Date("2026-11-10T13:00:00Z");
+    await expect(dismissCurrentMorningBrief(hash, nextDay)).rejects.toThrow(
+      "current morning brief changed",
+    );
+    const otherZone = await publishMorningSnapshot({
+      ...brief,
+      timezone: "UTC",
+    });
+    await fs.writeFile(
+      settingsFile,
+      JSON.stringify({ ...defaultBriefSettings(), timezone: "UTC" }),
+    );
+    await expect(dismissCurrentMorningBrief(hash, now)).rejects.toThrow(
+      "current morning brief changed",
+    );
+    expect(await morningDisplayStatus(otherZone)).toMatchObject({
+      dismissedAt: null,
+    });
+    expect(
+      await morningDisplayStatus({ ...brief, text: "Different snapshot" }),
+    ).toMatchObject({ dismissedAt: null });
+  }));
+
+test("a damaged dismissal receipt leaves the brief visible and existing bytes intact", async () =>
+  isolated(async (dir) => {
+    await fs.writeFile(
+      path.join(dir, "daily-brief.json"),
+      JSON.stringify({
+        ...defaultBriefSettings(),
+        timezone: brief.timezone,
+      }),
+    );
+    await publishMorningSnapshot(brief);
+    const { snapshotHash } = (await morningDisplayStatus(brief))!;
+    const now = new Date("2026-11-09T13:00:00Z");
+    await dismissCurrentMorningBrief(snapshotHash, now);
+    const receiptFile = path.join(
+      dir,
+      "morning-brief-dismissals",
+      snapshotHash + ".json",
+    );
+    await fs.writeFile(receiptFile, "damaged receipt");
+    expect(await morningDisplayStatus(brief)).toEqual({
+      snapshotHash,
+      available: false,
+      dismissedAt: null,
+    });
+    await expect(dismissCurrentMorningBrief(snapshotHash, now)).rejects.toThrow(
+      "dismissal could not be verified",
+    );
+    expect(await fs.readFile(receiptFile, "utf8")).toBe("damaged receipt");
+    expect(await readMorningSnapshot(brief.date, brief.timezone)).toEqual(
+      brief,
+    );
   }));

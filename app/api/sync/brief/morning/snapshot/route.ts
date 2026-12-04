@@ -6,6 +6,7 @@ import {
 } from "@/lib/server/sync-store";
 import { morningBriefSelection } from "@/lib/morning-brief-selection";
 import { readMorningSnapshot } from "@/lib/server/morning-brief-snapshot";
+import { morningDisplayStatus } from "@/lib/server/morning-brief-dismissal";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
@@ -28,9 +29,8 @@ export async function GET(request: Request) {
     } catch (error) {
       throw new SyncError(400, (error as Error).message);
     }
-    return response({
-      brief: await readMorningSnapshot(selected.date, selected.timezone),
-    });
+    const brief = await readMorningSnapshot(selected.date, selected.timezone);
+    return response({ brief, display: await morningDisplayStatus(brief) });
   } catch (error) {
     return failure(error);
   }

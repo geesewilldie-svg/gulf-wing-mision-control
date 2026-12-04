@@ -12,6 +12,10 @@ A waiting development task with an exact objective such as `Format task duration
 
 A failed archived duration run now offers one local TypeScript replacement on the same task. The earlier archive and run evidence are retained. The changed source must be validated, reviewed, tested and independently verified before it can be used. See [formatter repair](architecture/nexus-utility-activation.md#replace-a-formatter-after-a-failed-run).
 
+## Nexus Phase 6 morning-brief reliability
+
+A Controller can dismiss an automatic morning snapshot across paired controllers on the same host. The durable receipt applies to the exact snapshot and is visible in Daily Brief history. Browser-only dismissal and existing voice behavior remain available. See [paired-controller dismissal](morning-brief.md#dismiss-on-paired-controllers).
+
 ## Latest company setup increment — December 2, 2026
 
 Turnovers `codex/cleaning-saas-foundation` now includes `8ba7ded`: scoped company-bound manager display setup (name, public support email, default scheduling zone), visible company context, future report-name snapshots and new scheduling defaults. Existing reports/times remain unchanged. Identity/domains/service keys and role grants are not editable; unbound pilot conversion, stale writes and corrupt/foreign/colliding retained records are refused. The guide links existing staff/customer invitation and property/service tools, not a new provisioning/admin console. See `platform/docs/COMPANY_SETUP.md` and `commercial/CURRENT_RELEASE.md` in the employee repo.
