@@ -6,7 +6,12 @@ import {
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { composeBrief, localParts, type BriefSettings } from "../daily-brief";
+import {
+  addDays,
+  composeBrief,
+  localParts,
+  type BriefSettings,
+} from "../daily-brief";
 import {
   loadBriefSettings,
   briefFile,
@@ -25,6 +30,16 @@ export type MorningBrief = {
   text: string;
   sources: string[];
 };
+export type MorningScheduleStatus = {
+  date: string;
+  timezone: string;
+  targetTime: string;
+  checkedAt: string;
+  state: "paused" | "weekend" | "scheduled" | "due" | "saved" | "unavailable";
+  nextDate: string | null;
+  snapshot: Pick<MorningBrief, "generatedAt" | "targetTime" | "late"> | null;
+};
+
 const location = () =>
   path.join(path.dirname(briefFile()), "morning-brief.json");
 const shared = globalThis as typeof globalThis & {
@@ -40,6 +55,48 @@ export function morningDue(s: BriefSettings, now: Date) {
   const day = localParts(now, s.timezone);
   return isActiveWeekday(s, day) && day.time >= s.morningTime;
 }
+export async function readMorningSchedule(
+  now = new Date(),
+): Promise<MorningScheduleStatus> {
+  const settings = await loadBriefSettings();
+  const day = localParts(now, settings.timezone);
+  let saved: MorningBrief | null = null;
+  let unavailable = false;
+  try {
+    saved = await readMorningSnapshot(day.date, settings.timezone);
+  } catch {
+    unavailable = true;
+  }
+
+  let state: MorningScheduleStatus["state"];
+  if (!settings.enabled) state = "paused";
+  else if (!isActiveWeekday(settings, day)) state = "weekend";
+  else if (saved) state = "saved";
+  else if (unavailable) state = "unavailable";
+  else state = day.time >= settings.morningTime ? "due" : "scheduled";
+
+  let nextDate = null;
+  if (settings.enabled) {
+    nextDate = state === "scheduled" ? day.date : addDays(day.date, 1);
+    const nextWeekday = new Date(nextDate + "T12:00:00Z").getUTCDay();
+    if (nextWeekday === 6) nextDate = addDays(nextDate, 2);
+    if (nextWeekday === 0) nextDate = addDays(nextDate, 1);
+  }
+  return {
+    date: day.date,
+    timezone: settings.timezone,
+    targetTime: settings.morningTime,
+    checkedAt: now.toISOString(),
+    state,
+    nextDate,
+    snapshot: saved && {
+      generatedAt: saved.generatedAt,
+      targetTime: saved.targetTime,
+      late: saved.late,
+    },
+  };
+}
+
 function minuteOfDay(time: string) {
   const [hour, minute] = time.split(":").map(Number);
   return hour * 60 + minute;

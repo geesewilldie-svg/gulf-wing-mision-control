@@ -10,6 +10,7 @@ import {
 import {
   buildMorning,
   readMorning,
+  readMorningSchedule,
   morningDue,
   type MorningBrief,
 } from "../lib/server/morning-brief";
@@ -406,4 +407,94 @@ test("weekday scheduling catches up across a skipped hour and reuses the brief t
     expect(await buildMorning(new Date("2026-10-29T21:45:00Z"))).toEqual(
       original,
     );
+  }));
+
+test("schedule status reports delayed and upcoming weekday targets without creating a brief", async () =>
+  isolated(async (dir) => {
+    const friday = new Date("2026-03-06T12:14:00Z");
+    expect(await readMorningSchedule(friday)).toMatchObject({
+      state: "paused",
+      nextDate: null,
+      targetTime: "05:00",
+      snapshot: null,
+    });
+    expect(await fs.readdir(dir)).toEqual([]);
+
+    const file = path.join(dir, "daily-brief.json");
+    await fs.writeFile(
+      file,
+      JSON.stringify({
+        ...defaultBriefSettings(),
+        enabled: true,
+        morningTime: "07:15",
+      }),
+    );
+    expect(await readMorningSchedule(friday)).toMatchObject({
+      state: "scheduled",
+      date: "2026-03-06",
+      nextDate: "2026-03-06",
+      timezone: "America/New_York",
+      targetTime: "07:15",
+    });
+    expect(
+      await readMorningSchedule(new Date("2026-03-06T12:15:00Z")),
+    ).toMatchObject({
+      state: "due",
+      nextDate: "2026-03-09",
+      snapshot: null,
+    });
+    expect(
+      await readMorningSchedule(new Date("2026-03-07T16:00:00Z")),
+    ).toMatchObject({
+      state: "weekend",
+      nextDate: "2026-03-09",
+    });
+    expect(
+      await readMorningSchedule(new Date("2026-03-09T11:14:00Z")),
+    ).toMatchObject({
+      state: "scheduled",
+      nextDate: "2026-03-09",
+    });
+    expect(await fs.readdir(dir)).toEqual(["daily-brief.json"]);
+  }));
+
+test("schedule status reports snapshot metadata and preserves a damaged snapshot", async () =>
+  isolated(async (dir) => {
+    const file = path.join(dir, "daily-brief.json");
+    await fs.writeFile(
+      file,
+      JSON.stringify({
+        ...defaultBriefSettings(),
+        enabled: true,
+        morningTime: "10:30",
+      }),
+    );
+    const now = new Date("2026-11-09T13:00:00Z");
+    const original = await publishMorningSnapshot({
+      ...brief,
+      targetTime: "05:00",
+    });
+    const saved = await readMorningSchedule(now);
+    expect(saved).toMatchObject({
+      state: "saved",
+      nextDate: "2026-11-10",
+      targetTime: "10:30",
+      snapshot: {
+        generatedAt: original.generatedAt,
+        targetTime: "05:00",
+        late: true,
+      },
+    });
+    expect(JSON.stringify(saved)).not.toContain(original.text);
+    expect(JSON.stringify(saved)).not.toContain(original.sources[0]);
+    const snapshots = path.join(dir, "morning-brief-snapshots");
+    const [name] = await fs.readdir(snapshots);
+    const target = path.join(snapshots, name);
+    await fs.writeFile(target, "damaged dated brief");
+    expect(await readMorningSchedule(now)).toMatchObject({
+      state: "unavailable",
+      nextDate: "2026-11-10",
+      snapshot: null,
+    });
+    expect(await fs.readFile(target, "utf8")).toBe("damaged dated brief");
   }));

@@ -53,3 +53,9 @@ Daily Brief history still opens the saved text and shows the shared dismissal ti
 Set **Weekday brief time** in Daily Brief and save. Nexus applies the change to briefs that have yet to be saved. Each newly generated snapshot records its target time. A saved brief and its dismissal receipt remain available when you change the schedule later that day. Old settings without a time use 5 a.m.
 
 If a clock change skips the selected time, Nexus catches up when the local clock next passes it that day. A repeated hour still produces one brief. Calendar ranges start at the first available local minute when a date skips midnight. If a settings change is saved while a brief is being prepared, Nexus checks the saved settings again before publishing. Automatic voice playback retains its before-noon window. You can read later briefs from the notice or Daily Brief history.
+
+## Read the saved schedule status
+
+Daily Brief shows today's state, the next configured weekday target and the time the laptop was last checked. The card uses the saved preferences, including the saved timezone. If today's brief is already saved, it shows that snapshot's generation time and original target when recorded.
+
+Status refreshes when you save preferences, return to the tab or leave it open for a minute. A due status means the saved target has passed and the host has no dated snapshot yet. If a dated snapshot cannot be read, the card reports the problem and preserves the file. The status response includes the saved schedule and snapshot timing metadata. The weekday target assumes a running laptop server.

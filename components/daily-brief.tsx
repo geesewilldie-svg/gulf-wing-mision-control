@@ -1,5 +1,6 @@
 "use client";
 import SavedMorningBrief from "./saved-morning-brief";
+import MorningScheduleStatusCard from "./morning-schedule-status";
 import { useEffect, useState } from "react";
 import GoogleCalendar from "./google-calendar";
 import {
@@ -51,6 +52,9 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
   return (
     <section className="glass-panel" aria-label="Daily brief and real tasks">
       <h2>Daily brief · real tasks</h2>
+      {!disabled && settings && (
+        <MorningScheduleStatusCard revision={settings.revision} />
+      )}
       <GoogleCalendar disabled={disabled} />
       {settings && (
         <SavedMorningBrief disabled={disabled} timezone={settings.timezone} />

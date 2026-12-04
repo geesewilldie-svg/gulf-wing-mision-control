@@ -174,3 +174,55 @@ test("daily brief task controls work on the Nexus page", async ({
     page.getByLabel("Weekday brief time", { exact: true }),
   ).toHaveValue("07:15");
 });
+
+test("saved schedule status refreshes after saving and when the controller returns", async ({
+  page,
+  context,
+}) => {
+  await fixtureRole(context);
+  let status = {
+    date: "2026-11-09",
+    timezone: "America/New_York",
+    targetTime: "07:15",
+    checkedAt: "2026-11-09T10:00:00.000Z",
+    state: "scheduled",
+    nextDate: "2026-11-09",
+    snapshot: null,
+  };
+  await page.route("**/api/sync/brief/morning/status", (route) =>
+    route.fulfill({ json: status }),
+  );
+  await page.goto("/nexus");
+  await page.getByRole("button", { name: "Daily brief", exact: true }).click();
+  const section = page.getByRole("region", {
+    name: "Saved morning brief schedule",
+  });
+  await expect(section.getByRole("status")).toHaveText(
+    "Today’s brief is waiting for its scheduled time.",
+  );
+  await expect(section.getByText(/Next target.*7:15/)).toBeVisible();
+  await page.getByLabel("Weekday brief time", { exact: true }).fill("08:30");
+  await expect(section.getByText(/Next target.*7:15/)).toBeVisible();
+  status = { ...status, targetTime: "08:30" };
+  await page
+    .getByRole("button", { name: "Save tasks and preferences" })
+    .click();
+  await expect(section.getByText(/Next target.*8:30/)).toBeVisible();
+
+  status = {
+    ...status,
+    state: "due",
+    checkedAt: "2026-11-09T14:00:00.000Z",
+    nextDate: "2026-11-10",
+  };
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event("visibilitychange")),
+  );
+  await expect(section.getByRole("status")).toHaveText(
+    "Today’s brief is due and still waiting to be saved.",
+  );
+  await expect(section.getByText(/Next target.*Tuesday.*8:30/)).toBeVisible();
+  await expect(
+    section.locator("time").filter({ hasText: "Tuesday" }),
+  ).toHaveAttribute("datetime", "2026-11-10T08:30");
+});

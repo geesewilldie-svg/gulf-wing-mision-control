@@ -227,3 +227,28 @@ test("shared morning dismissal reaches another paired controller and stays in hi
     else await rm(file, { force: true });
   }
 });
+
+test("morning schedule status requires a paired controller and exposes no private brief text", async ({
+  context,
+}) => {
+  const endpoint = "/api/sync/brief/morning/status";
+  const request = context.request;
+  expect((await request.get(endpoint)).status()).toBe(401);
+  await fixtureRole(context, "display");
+  expect((await request.get(endpoint)).status()).toBe(403);
+  await fixtureRole(context, "controller");
+  const result = await request.get(endpoint);
+  expect(result.status()).toBe(200);
+  const status = await result.json();
+  expect(status).toHaveProperty("checkedAt");
+  expect(status).not.toHaveProperty("text");
+  expect(status).not.toHaveProperty("sources");
+  if (status.snapshot) {
+    expect(
+      Object.keys(status.snapshot).every((key) =>
+        ["generatedAt", "targetTime", "late"].includes(key),
+      ),
+    ).toBe(true);
+  }
+  expect((await request.post(endpoint)).status()).toBe(405);
+});
