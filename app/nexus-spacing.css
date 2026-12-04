@@ -312,3 +312,36 @@
     display: none;
   }
 }
+
+.nexus-app-frame .nexus-weekday-schedule {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--nexus-space-4);
+  margin-block: var(--nexus-space-4);
+}
+.nexus-app-frame .nexus-weekday-schedule > label {
+  display: grid;
+  gap: var(--nexus-space-2);
+  min-width: 0;
+}
+.nexus-app-frame .nexus-weekday-schedule > .nexus-weekday-schedule-toggle {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+.nexus-app-frame .nexus-weekday-schedule > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.nexus-app-frame .nexus-weekday-schedule > label > input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  min-height: 44px;
+  width: 100%;
+}
+
+@media (max-width: 700px) {
+  .nexus-app-frame .nexus-weekday-schedule {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

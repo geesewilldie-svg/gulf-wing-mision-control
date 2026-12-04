@@ -147,12 +147,13 @@ test("private tasks persist, stale saves fail and display access is denied", asy
 test("daily brief task controls work on the Nexus page", async ({
   page,
   context,
-}) => {
+}, testInfo) => {
+  const taskTitle = "Synthetic brief task on " + testInfo.project.name;
   await fixtureRole(context, "controller");
   await page.goto("/nexus");
   await page.getByRole("button", { name: "Daily brief", exact: true }).click();
   await page.getByLabel("Weekday brief time", { exact: true }).fill("07:15");
-  await page.getByLabel("New real task").fill("Synthetic mobile task");
+  await page.getByLabel("New real task").fill(taskTitle);
   await page.getByRole("button", { name: "Add task", exact: true }).click();
   await page
     .getByRole("button", { name: "Save tasks and preferences" })
@@ -161,16 +162,14 @@ test("daily brief task controls work on the Nexus page", async ({
     page.getByRole("status").filter({ hasText: "Saved on your laptop" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Preview task brief" }).click();
-  await expect(page.locator("pre")).toContainText("Synthetic mobile task");
+  await expect(page.locator("pre")).toContainText(taskTitle);
   await expect(page.locator("pre")).toContainText("07:15 target");
   await expect(page.locator("pre")).toContainText(
     "Google Calendar is not connected",
   );
   await page.reload();
   await page.getByRole("button", { name: "Daily brief", exact: true }).click();
-  await expect(
-    page.getByRole("checkbox", { name: "Synthetic mobile task" }),
-  ).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: taskTitle })).toBeVisible();
   await expect(
     page.getByLabel("Weekday brief time", { exact: true }),
   ).toHaveValue("07:15");

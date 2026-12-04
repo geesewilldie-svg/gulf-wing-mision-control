@@ -70,16 +70,45 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
       ) : settings ? (
         <fieldset disabled={busy}>
           <legend>Brief preferences and tasks</legend>
-          <label>
-            <input
-              type="checkbox"
-              checked={settings.enabled}
-              onChange={(e) =>
-                setSettings({ ...settings, enabled: e.target.checked })
-              }
-            />
-            Enable weekday briefs and automatic display
-          </label>
+          <div
+            className="nexus-weekday-schedule"
+            role="group"
+            aria-label="Weekday brief schedule"
+          >
+            <label className="nexus-weekday-schedule-toggle">
+              <input
+                type="checkbox"
+                checked={settings.enabled}
+                onChange={(e) =>
+                  setSettings({ ...settings, enabled: e.target.checked })
+                }
+              />
+              Enable weekday briefs and automatic display
+            </label>
+            <label>
+              Timezone{" "}
+              <input
+                value={settings.timezone}
+                onChange={(e) =>
+                  setSettings({ ...settings, timezone: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Weekday brief time
+              <input
+                type="time"
+                value={settings.morningTime}
+                onChange={(e) =>
+                  setSettings({ ...settings, morningTime: e.target.value })
+                }
+              />
+            </label>
+            <p>
+              The time uses the selected timezone and applies to briefs that
+              have yet to be saved.
+            </p>
+          </div>
           <label>
             Company{" "}
             <input
@@ -108,29 +137,6 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
               )}
             </select>
           </label>
-          <label>
-            Timezone{" "}
-            <input
-              value={settings.timezone}
-              onChange={(e) =>
-                setSettings({ ...settings, timezone: e.target.value })
-              }
-            />
-          </label>
-          <label>
-            Weekday brief time
-            <input
-              type="time"
-              value={settings.morningTime}
-              onChange={(e) =>
-                setSettings({ ...settings, morningTime: e.target.value })
-              }
-            />
-          </label>
-          <p>
-            The time uses the selected timezone and applies to briefs that have
-            yet to be saved.
-          </p>
           <label>
             Deep work starts{" "}
             <input
