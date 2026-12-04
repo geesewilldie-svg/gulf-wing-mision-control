@@ -3,7 +3,10 @@ import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
-import { resumeTaskDuration } from "../lib/server/foundation/task-duration-resume";
+import {
+  replaceFailedDurationSource,
+  resumeTaskDuration,
+} from "../lib/server/foundation/task-duration-resume";
 import contract from "../lib/foundation/usd-contract.json";
 import {
   executeIndependentVerification,
@@ -426,6 +429,112 @@ test("resuming a duration task with a failing per-input result preserves its sav
     expect(after.tasks[0]).toEqual(before);
     expect(after.durationApplications).toEqual([]);
     expect(after.utilityRuns![0].state).toBe("error");
+  }));
+
+test("a failed duration run can replace its source once and complete after fresh review", async () =>
+  isolated(async () => {
+    const defect = durationArtifact(
+      durationSource.replace(
+        "return Math.floor",
+        'if (minutes === 62) return "1h 99m"; return Math.floor',
+      ),
+    );
+    const input = await preparedDuration(defect);
+    await expect(resumeTaskDuration(input)).rejects.toThrow("verified result");
+    const failed = snapshot();
+    const original = failed.candidatePackages![0];
+    const failedRunId = failed.utilityRuns![0].id;
+    expect(failed.durationRepairCandidates).toEqual([
+      {
+        taskId: input.taskId,
+        packageId: input.packageId,
+        failedRunId,
+      },
+    ]);
+
+    const repair = {
+      ...input,
+      failedRunId,
+      source: durationSource,
+      confirmReplacement: true as const,
+    };
+    expect(() =>
+      replaceFailedDurationSource({ ...repair, failedRunId: "other-run" }),
+    ).toThrow("failed run changed");
+    expect(() =>
+      replaceFailedDurationSource({
+        ...repair,
+        source: defect.files[0].content,
+      }),
+    ).toThrow("Change the formatter");
+    replaceFailedDurationSource(repair);
+    replaceFailedDurationSource(repair);
+    expect(() =>
+      replaceFailedDurationSource({ ...repair, source: durationSource + " " }),
+    ).toThrow("one formatter replacement");
+    const after = snapshot();
+    expect(after.tasks[0].revision).toBe(input.taskRevision + 1);
+    expect(after.tasks[0].request).toBe(failed.tasks[0].request);
+    expect(after.tasks[0].state).toBe("waiting");
+    expect(after.candidatePackages![0]).toEqual(original);
+    expect(after.utilityRuns![0]).toEqual(failed.utilityRuns![0]);
+    expect(after.durationRepairCandidates).toEqual([]);
+    expect(
+      after.events.filter(
+        (event) => event.type === "task.duration-source-replaced",
+      ),
+    ).toHaveLength(1);
+    expect(JSON.parse(after.tasks[0].output).candidate.files).toEqual(
+      durationArtifact().files,
+    );
+    expect(
+      after.candidateReviews?.some(
+        (review) => review.taskRevision === after.tasks[0].revision,
+      ),
+    ).toBe(false);
+    await expect(
+      resumeTaskDuration({ ...input, taskRevision: after.tasks[0].revision }),
+    ).rejects.toThrow("does not match");
+
+    const task = after.tasks[0];
+    await validateTaskCandidate({ id: task.id, revision: task.revision });
+    const review = snapshot().candidateReviews![0];
+    decideCandidate({
+      reviewId: review.id,
+      reviewRevision: review.revision,
+      taskRevision: task.revision,
+      candidateHash: review.candidateHash,
+      confirmReviewed: true,
+      decision: "accept-for-tests",
+    });
+    const accepted = {
+      reviewId: review.id,
+      reviewRevision: review.revision + 1,
+      taskRevision: task.revision,
+      candidateHash: review.candidateHash,
+    };
+    await runReviewedCandidateTests({ ...accepted, confirmIsolatedRun: true });
+    await verifyReviewedCandidate({ ...accepted, confirmIndependent: true });
+    const proof = {
+      ...accepted,
+      verificationId: snapshot().candidateVerifications![0].id,
+    };
+    const { packageId } = stageCandidatePackage({
+      ...proof,
+      previewHash: previewCandidatePackage(proof).manifestHash,
+      confirmStage: true,
+    });
+    await resumeTaskDuration({
+      ...input,
+      packageId,
+      taskRevision: task.revision,
+    });
+    expect(snapshot().tasks[0]).toMatchObject({
+      id: task.id,
+      state: "completed",
+      reason: "Verified task duration: 1h 02m",
+    });
+    expect(snapshot().candidatePackages).toHaveLength(2);
   }));
 
 test("revoking a duration archive in flight discards its result", async () =>

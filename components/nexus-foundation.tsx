@@ -78,11 +78,16 @@ export default function NexusFoundation({ disabled }: { disabled: boolean }) {
       clearInterval(t);
     };
   }, [disabled]);
-  async function mutate(body: unknown) {
+  async function mutate(
+    body: unknown,
+    endpoint:
+      | "/api/sync/foundation"
+      | "/api/sync/foundation/duration-repair" = "/api/sync/foundation",
+  ) {
     setBusy(true);
     setMessage("");
     try {
-      const r = await fetch("/api/sync/foundation", {
+      const r = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),

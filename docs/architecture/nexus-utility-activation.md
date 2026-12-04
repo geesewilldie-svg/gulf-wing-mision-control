@@ -41,3 +41,9 @@ In Foundation, save a development task with an exact objective such as `Format t
 A successful run records the result on the completed task and preserves the original candidate artifact. The request pins the task, package and policy revisions. Changes to any of them during the call discard the result. Retrying the same successful request returns the saved state. An interrupted call leaves the task waiting.
 
 Approve **Roll back duration result** to return the task to waiting. Its archived candidate and run history are retained. If the package is still eligible, review and approve another run. Revocation blocks future runs and leaves rollback available for a saved result. The duration archive is scoped to its original task, while USD continues to use separate workspace bindings.
+
+### Replace a formatter after a failed run
+
+When an archived formatter fails to produce a verified result, open **Replace failed formatter source** on the waiting task. Edit or paste TypeScript for `src/format-task-duration.ts`, then approve **Save replacement for review**. The replacement keeps the task objective and existing test files. Nexus permits one source replacement per task and retains the earlier archive and run evidence.
+
+Validate, review, test and independently verify the replacement, then archive it before resuming. The replacement is held as source data through this process. Saving it requires no authoring provider.

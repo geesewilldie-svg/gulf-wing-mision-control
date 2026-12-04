@@ -6,7 +6,7 @@ import {
   snapshot,
 } from "../lib/server/foundation/store";
 import { fixtureRole } from "./helpers/access";
-function seed(profile?: "USD" | "task duration") {
+function seed(profile?: "USD" | "task duration", repair = false) {
   const old = process.env.GW_SYNC_DATA_DIR;
   process.env.GW_SYNC_DATA_DIR = process.env.GW_SYNC_TEST_ROOT!;
   try {
@@ -43,7 +43,12 @@ function seed(profile?: "USD" | "task duration") {
         {
           path: "src/format-task-duration.ts",
           content:
-            'export function formatTaskDuration(minutes: number) { if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) throw new RangeError("minutes"); return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"; }',
+            'export function formatTaskDuration(minutes: number) { REPAIR_DEFECT if (!Number.isInteger(minutes) || minutes < 0 || minutes > 10080) throw new RangeError("minutes"); return Math.floor(minutes / 60) + "h " + String(minutes % 60).padStart(2, "0") + "m"; }'.replace(
+              "REPAIR_DEFECT",
+              repair
+                ? 'if (minutes === 63 || minutes === 64) return "1h 99m";'
+                : "",
+            ),
         },
         {
           path: "tests/duration.test.ts",
@@ -54,7 +59,7 @@ function seed(profile?: "USD" | "task duration") {
     const id = createTask({
       request:
         profile === "task duration"
-          ? `Format task duration: ${test.info().project.name === "mobile" ? 62 : 61} minutes`
+          ? `Format task duration: ${(test.info().project.name === "mobile" ? 62 : 61) + (repair ? 2 : 0)} minutes`
           : (profile ? profile + " verification fixture " : "Review fixture ") +
             test.info().project.name,
       scope: "Personal",
@@ -194,12 +199,27 @@ test("candidate operations reject display-only and cross-origin requests", async
       ).status(),
     ).toBe(403);
   }
+  expect(
+    (
+      await context.request.post("/api/sync/foundation/duration-repair", {
+        data: {},
+      })
+    ).status(),
+  ).toBe(403);
   await fixtureRole(context, "controller");
   expect(
     (
       await context.request.post("/api/sync/foundation", {
         headers: { origin: "https://outside.invalid" },
         data: { op: "candidate.decide" },
+      })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await context.request.post("/api/sync/foundation/duration-repair", {
+        headers: { origin: "https://outside.invalid" },
+        data: {},
       })
     ).status(),
   ).toBe(403);
@@ -212,12 +232,18 @@ for (const profile of ["USD", "task duration"] as const) {
   );
 }
 
+test("failed duration formatter can be corrected locally for fresh review", ({
+  page,
+  context,
+}) => verifyAndStage(page, context, "task duration", true));
+
 async function verifyAndStage(
   page: Page,
   context: BrowserContext,
   profile: "USD" | "task duration",
+  repair = false,
 ) {
-  const task = seed(profile);
+  const task = seed(profile, repair);
   await fixtureRole(context);
   await page.goto("/nexus");
   await page.getByRole("button", { name: "Foundation", exact: true }).click();
@@ -369,6 +395,41 @@ async function verifyAndStage(
       })
       .check();
     await resume.click();
+    if (repair) {
+      const editorSummary = result.getByText(
+        "Replace failed formatter source",
+        { exact: true },
+      );
+      await editorSummary.click();
+      const editor = result.getByRole("textbox", { name: /Formatter source/ });
+      const replacement = result.getByRole("button", {
+        name: "Save replacement for review",
+      });
+      await expect(replacement).toBeDisabled();
+      const original = await editor.inputValue();
+      expect(original).toContain("1h 99m");
+      await editor.fill(
+        original.replace(
+          'if (minutes === 63 || minutes === 64) return "1h 99m";',
+          "",
+        ),
+      );
+      await result
+        .getByRole("checkbox", {
+          name: "I approve saving this replacement for review.",
+        })
+        .check();
+      await replacement.click();
+      await expect(
+        card.getByText("Replacement saved. Validate and test it before use."),
+      ).toBeVisible();
+      await expect(editorSummary).toHaveCount(0);
+      await expect(
+        card.getByRole("button", { name: "Validate saved candidate" }),
+      ).toBeEnabled();
+      await expect(packageCard.getByText(/Package: inactive/)).toBeVisible();
+      return;
+    }
     const expected =
       test.info().project.name === "mobile" ? "1h 02m" : "1h 01m";
     await expect(

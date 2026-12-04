@@ -222,6 +222,21 @@ export function snapshot(): FoundationSnapshot {
         OR (r.state='rolled-back' AND t.state='waiting'
           AND t.revision=json_extract(r.report,'$.taskRevision')+2))`,
     ).all(durationContract.id) as NonNullable<FoundationSnapshot["durationApplications"]>,
+    durationRepairCandidates: db.prepare(
+      `SELECT p.task_id AS taskId, p.id AS packageId, r.id AS failedRunId
+        FROM tasks t JOIN candidate_packages p ON p.task_id=t.id
+        JOIN utility_runs r ON r.rowid=(
+          SELECT max(f.rowid) FROM utility_runs f WHERE f.package_id=p.id
+            AND f.profile_id=p.profile_id AND f.state='error'
+            AND json_extract(f.report,'$.taskRevision')=t.revision
+            AND json_extract(f.report,'$.manifestHash')=p.manifest_hash
+        )
+        WHERE t.state='waiting' AND p.profile_id=? AND p.state='inactive'
+          AND NOT EXISTS (
+            SELECT 1 FROM events e
+              WHERE e.task_id=t.id AND e.type='task.duration-source-replaced'
+          )`,
+    ).all(durationContract.id) as NonNullable<FoundationSnapshot["durationRepairCandidates"]>,
     candidateVerifications: db
       .prepare(
         "SELECT id,task_id AS taskId,task_revision AS taskRevision,review_id AS reviewId,review_revision AS reviewRevision,candidate_hash AS candidateHash,test_run_id AS testRunId,profile_id AS profileId,profile_version AS profileVersion,state,report,created_at AS createdAt,updated_at AS updatedAt FROM candidate_verifications ORDER BY created_at DESC,rowid DESC LIMIT 200",

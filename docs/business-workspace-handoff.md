@@ -10,6 +10,8 @@ Phase 5 adds the task-duration contract to the independent candidate verificatio
 
 A waiting development task with an exact objective such as `Format task duration: 61 minutes` can use the formatter archived for that task after Controller confirmation. Nexus checks the actual output before completion, retains the candidate artifact and supports rollback to waiting. See [task-duration resume and rollback](architecture/nexus-utility-activation.md#resume-a-task-with-an-archived-duration-formatter).
 
+A failed archived duration run now offers one local TypeScript replacement on the same task. The earlier archive and run evidence are retained. The changed source must be validated, reviewed, tested and independently verified before it can be used. See [formatter repair](architecture/nexus-utility-activation.md#replace-a-formatter-after-a-failed-run).
+
 ## Latest company setup increment — December 2, 2026
 
 Turnovers `codex/cleaning-saas-foundation` now includes `8ba7ded`: scoped company-bound manager display setup (name, public support email, default scheduling zone), visible company context, future report-name snapshots and new scheduling defaults. Existing reports/times remain unchanged. Identity/domains/service keys and role grants are not editable; unbound pilot conversion, stale writes and corrupt/foreign/colliding retained records are refused. The guide links existing staff/customer invitation and property/service tools, not a new provisioning/admin console. See `platform/docs/COMPANY_SETUP.md` and `commercial/CURRENT_RELEASE.md` in the employee repo.

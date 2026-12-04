@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import DurationFormatterRepair from "./duration-formatter-repair";
+import { validateCandidate } from "@/lib/foundation/candidate";
 import { durationTaskMinutes } from "@/lib/foundation/duration-task";
 import duration from "@/lib/foundation/task-duration-contract.json";
 import type { FoundationSnapshot, NexusTask } from "@/lib/foundation/contracts";
@@ -14,7 +16,10 @@ export default function TaskDurationResume({
   task: NexusTask;
   data: FoundationSnapshot;
   disabled: boolean;
-  mutate: (body: unknown) => Promise<unknown>;
+  mutate: (
+    body: unknown,
+    endpoint?: "/api/sync/foundation/duration-repair",
+  ) => Promise<unknown>;
 }) {
   const [approval, setApproval] = useState("");
   const application = data.durationApplications?.find(
@@ -40,6 +45,21 @@ export default function TaskDurationResume({
       !archive)
   )
     return null;
+
+  const failure = data.durationRepairCandidates?.find(
+    ({ taskId, packageId }) => taskId === task.id && packageId === archive?.id,
+  );
+  let originalSource;
+  if (failure) {
+    try {
+      const artifact = JSON.parse(task.output);
+      originalSource = validateCandidate(artifact.candidate).files.find(
+        ({ path }) => path === duration.sourcePath,
+      )?.content;
+    } catch {
+      // The existing review panel can surface invalid artifacts.
+    }
+  }
 
   const operation = rollback
     ? {
@@ -108,6 +128,27 @@ export default function TaskDurationResume({
           {rollback ? "Roll back duration result" : "Resume duration task"}
         </button>
       </div>
+      {failure && originalSource && (
+        <DurationFormatterRepair
+          key={failure.failedRunId}
+          original={originalSource}
+          disabled={disabled}
+          save={(source) =>
+            mutate(
+              {
+                taskId: task.id,
+                taskRevision: task.revision,
+                packageId: archive?.id,
+                packageRevision: archive?.revision,
+                failedRunId: failure.failedRunId,
+                source,
+                confirmReplacement: true,
+              },
+              "/api/sync/foundation/duration-repair",
+            )
+          }
+        />
+      )}
     </section>
   );
 }

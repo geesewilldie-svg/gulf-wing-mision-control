@@ -1,5 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
+import { validateCandidate } from "../../foundation/candidate";
 import { durationTaskMinutes } from "../../foundation/duration-task";
 import duration from "../../foundation/task-duration-contract.json";
 import type { Scope, TaskState } from "../../foundation/contracts";
@@ -19,11 +20,14 @@ type TaskRow = {
   reason: string;
 };
 
-type ResumeInput = {
+type PackageSelection = {
   taskId: string;
   taskRevision: number;
   packageId: string;
   packageRevision: number;
+};
+
+type ResumeInput = PackageSelection & {
   policyRevision: number;
   confirmResume: true;
 };
@@ -36,7 +40,7 @@ function taskRow(db: DatabaseSync, id: string) {
     .get(id) as TaskRow | undefined;
 }
 
-function requireWaitingTask(db: DatabaseSync, input: ResumeInput) {
+function requireWaitingTask(db: DatabaseSync, input: PackageSelection) {
   const task = taskRow(db, input.taskId);
   const minutes = task ? durationTaskMinutes(task.request) : null;
   if (
@@ -49,16 +53,6 @@ function requireWaitingTask(db: DatabaseSync, input: ResumeInput) {
     throw new SyncError(
       409,
       "The waiting task or its duration request changed.",
-    );
-
-  const currentPolicy = policy(db);
-  if (
-    !currentPolicy.planningEnabled ||
-    currentPolicy.revision !== input.policyRevision
-  )
-    throw new SyncError(
-      409,
-      "Local planning policy changed. Review before resuming.",
     );
 
   const { p, candidate } = eligiblePackage(
@@ -92,6 +86,20 @@ function requireWaitingTask(db: DatabaseSync, input: ResumeInput) {
     );
 
   return { task, minutes, candidate, manifestHash: p.manifest_hash as string };
+}
+
+function requireResume(db: DatabaseSync, input: ResumeInput) {
+  const currentPolicy = policy(db);
+  if (
+    !currentPolicy.planningEnabled ||
+    currentPolicy.revision !== input.policyRevision
+  )
+    throw new SyncError(
+      409,
+      "Local planning policy changed. Review before resuming.",
+    );
+
+  return requireWaitingTask(db, input);
 }
 
 export async function resumeTaskDuration(
@@ -134,7 +142,7 @@ export async function resumeTaskDuration(
         );
       if (alreadyApplied) return null;
 
-      const current = requireWaitingTask(db, input);
+      const current = requireResume(db, input);
       if (
         db
           .prepare(
@@ -196,9 +204,7 @@ export async function resumeTaskDuration(
             ? "error"
             : "passed";
         try {
-          if (
-            requireWaitingTask(db, input).manifestHash !== ticket.manifestHash
-          )
+          if (requireResume(db, input).manifestHash !== ticket.manifestHash)
             status = "stale";
         } catch {
           status = "stale";
@@ -293,6 +299,123 @@ export function rollBackTaskDuration(input: {
         "task.duration-rolled-back",
         "Returned the task to waiting and retained the candidate.",
       );
+    }),
+  );
+}
+
+export function replaceFailedDurationSource(
+  input: PackageSelection & {
+    failedRunId: string;
+    source: string;
+    confirmReplacement: true;
+  },
+) {
+  if (
+    input.confirmReplacement !== true ||
+    typeof input.taskId !== "string" ||
+    typeof input.packageId !== "string" ||
+    typeof input.failedRunId !== "string" ||
+    typeof input.source !== "string" ||
+    !Number.isSafeInteger(input.taskRevision) ||
+    !Number.isSafeInteger(input.packageRevision)
+  )
+    throw new SyncError(
+      400,
+      "Confirm the replacement source for the failed duration run.",
+    );
+
+  withStore((db) =>
+    transaction(db, () => {
+      const action = "task.duration-source-replaced";
+      const detail =
+        "Replaced the formatter after isolated run " +
+        input.failedRunId +
+        ". Earlier archive and checks retained.";
+      const prior = db
+        .prepare("SELECT detail FROM events WHERE task_id=? AND type=?")
+        .get(input.taskId, action);
+      if (prior) {
+        const task = taskRow(db, input.taskId);
+        if (
+          prior.detail === detail &&
+          task?.state === "waiting" &&
+          task.revision === input.taskRevision + 1 &&
+          savedCandidate(task.output, task.id).candidate.files.some(
+            (file) =>
+              file.path === duration.sourcePath &&
+              file.content === input.source,
+          )
+        )
+          return;
+        throw new SyncError(
+          409,
+          "This task has used its one formatter replacement.",
+        );
+      }
+
+      const { task, candidate, manifestHash } = requireWaitingTask(db, input);
+      const failure = db
+        .prepare(
+          `SELECT id FROM utility_runs WHERE package_id=? AND profile_id=?
+        AND state='error' AND json_extract(report,'$.taskRevision')=?
+        AND json_extract(report,'$.manifestHash')=?
+        ORDER BY rowid DESC LIMIT 1`,
+        )
+        .get(input.packageId, duration.id, task.revision, manifestHash);
+      if (
+        failure?.id !== input.failedRunId ||
+        db
+          .prepare(
+            "SELECT id FROM utility_runs WHERE package_id=? AND state='running'",
+          )
+          .get(input.packageId)
+      )
+        throw new SyncError(
+          409,
+          "The failed run changed or another run is still active.",
+        );
+
+      const previous = candidate.files.find(
+        (file) => file.path === duration.sourcePath,
+      );
+      if (!previous || previous.content.trim() === input.source.trim())
+        throw new SyncError(400, "Change the formatter source before saving.");
+      let replacement;
+      try {
+        replacement = validateCandidate({
+          ...candidate,
+          files: candidate.files.map((file) =>
+            file.path === duration.sourcePath
+              ? { ...file, content: input.source }
+              : file,
+          ),
+        });
+      } catch (error) {
+        throw new SyncError(400, (error as Error).message);
+      }
+
+      const hash = createHash("sha256")
+        .update(JSON.stringify(replacement))
+        .digest("hex");
+      const output = JSON.stringify({
+        schemaVersion: 1,
+        parentTaskId: task.id,
+        sha256: hash,
+        candidate: replacement,
+        validation: {
+          tests: "not-run",
+          promotion: "not-approved",
+        },
+      });
+      db.prepare(
+        "UPDATE tasks SET revision=revision+1,reason=?,output=?,updated_at=? WHERE id=?",
+      ).run(
+        "Replacement saved. Validate and test it before use.",
+        output,
+        new Date().toISOString(),
+        task.id,
+      );
+      event(db, task.id, action, detail);
     }),
   );
 }
