@@ -2,7 +2,11 @@
 import SavedMorningBrief from "./saved-morning-brief";
 import { useEffect, useState } from "react";
 import GoogleCalendar from "./google-calendar";
-import { composeBrief, type BriefSettings } from "@/lib/daily-brief";
+import {
+  composeBrief,
+  validBriefSettings,
+  type BriefSettings,
+} from "@/lib/daily-brief";
 
 export default function DailyBrief({ disabled }: { disabled: boolean }) {
   const [settings, setSettings] = useState<BriefSettings | null>(null);
@@ -37,9 +41,7 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
       const d = await r.json();
       if (!r.ok) throw Error(d.error);
       setSettings(d);
-      setMessage(
-        "Saved on your laptop. Email is not connected. Local scheduling follows your saved preference.",
-      );
+      setMessage("Saved on your laptop.");
     } catch (e) {
       setMessage((e as Error).message);
     } finally {
@@ -54,10 +56,9 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
         <SavedMorningBrief disabled={disabled} timezone={settings.timezone} />
       )}
       <p>
-        Target: weekdays at 5 a.m., with a Monday–Sunday view on Mondays. Google
-        Connect Google below for calendar events. Email delivery is not
-        connected. Local weekday scheduling runs while the laptop server is
-        awake.
+        Nexus prepares the weekday brief while the laptop server is awake.
+        Monday’s brief covers the week ahead. Connect Google Calendar to include
+        your events.
       </p>
       <p>
         Real tasks are stored privately on the laptop and shared with trusted
@@ -77,7 +78,7 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
                 setSettings({ ...settings, enabled: e.target.checked })
               }
             />
-            Enable local weekday 5 a.m. briefs and automatic morning display
+            Enable weekday briefs and automatic display
           </label>
           <label>
             Company{" "}
@@ -116,6 +117,20 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
               }
             />
           </label>
+          <label>
+            Weekday brief time
+            <input
+              type="time"
+              value={settings.morningTime}
+              onChange={(e) =>
+                setSettings({ ...settings, morningTime: e.target.value })
+              }
+            />
+          </label>
+          <p>
+            The time uses the selected timezone and applies to briefs that have
+            yet to be saved.
+          </p>
           <label>
             Deep work starts{" "}
             <input
@@ -249,7 +264,7 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
               try {
                 setPreview(
                   composeBrief(
-                    settings,
+                    validBriefSettings(settings),
                     [],
                     new Date(),
                     [],
@@ -258,8 +273,8 @@ export default function DailyBrief({ disabled }: { disabled: boolean }) {
                     ],
                   ).text,
                 );
-              } catch {
-                setMessage("Check your timezone and deep-work times.");
+              } catch (error) {
+                setMessage((error as Error).message);
               }
             }}
           >

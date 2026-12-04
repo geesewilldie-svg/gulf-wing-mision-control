@@ -120,6 +120,7 @@ test("shared morning dismissal reaches another paired controller and stays in hi
     timezone,
     generatedAt: now.toISOString(),
     late: true,
+    targetTime: "07:15",
     text: "Synthetic shared morning briefing",
     sources: ["Synthetic fixture"],
   };
@@ -213,6 +214,7 @@ test("shared morning dismissal reaches another paired controller and stays in hi
     await history
       .getByRole("button", { name: "Open saved morning brief" })
       .click();
+    await expect(history.getByText(/Target 07:15/)).toBeVisible();
     await expect(
       history.getByText(/Dismissed on paired controllers/),
     ).toBeVisible();

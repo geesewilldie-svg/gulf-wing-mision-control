@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs/promises";
 import os from "node:os";
@@ -16,6 +17,7 @@ import {
   dismissCurrentMorningBrief,
   morningDisplayStatus,
 } from "../lib/server/morning-brief-dismissal";
+import { serializeBriefSettings } from "../lib/server/brief-store";
 import { defaultBriefSettings } from "../lib/daily-brief";
 async function isolated(run: (dir: string) => Promise<void>) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "morning-snapshot-")),
@@ -201,6 +203,21 @@ test("paired-controller dismissal has one durable receipt for the exact snapshot
     const before = await morningDisplayStatus(original);
     expect(before).toMatchObject({ available: true, dismissedAt: null });
     const hash = before!.snapshotHash;
+    const legacyHash = createHash("sha256")
+      .update(
+        JSON.stringify([
+          brief.version,
+          brief.date,
+          brief.timezone,
+          brief.generatedAt,
+          brief.late,
+          brief.text,
+          brief.sources,
+        ]),
+      )
+      .digest("hex");
+    expect(hash).toBe(legacyHash);
+
     const saved = await Promise.all(
       Array.from({ length: 12 }, (_, index) =>
         dismissCurrentMorningBrief(hash, new Date(now.getTime() + index)),
@@ -274,5 +291,119 @@ test("a damaged dismissal receipt leaves the brief visible and existing bytes in
     expect(await fs.readFile(receiptFile, "utf8")).toBe("damaged receipt");
     expect(await readMorningSnapshot(brief.date, brief.timezone)).toEqual(
       brief,
+    );
+  }));
+
+test("a custom weekday target follows DST and keeps the original brief and receipt after edits", async () =>
+  isolated(async (dir) => {
+    const settings = {
+      ...defaultBriefSettings(),
+      morningTime: "07:15",
+      enabled: true,
+    };
+    const file = path.join(dir, "daily-brief.json");
+    await fs.writeFile(file, JSON.stringify(settings));
+    expect(morningDue(settings, new Date("2026-07-06T11:14:00Z"))).toBe(false);
+    expect(morningDue(settings, new Date("2026-07-06T11:15:00Z"))).toBe(true);
+    expect(await buildMorning(new Date("2026-11-09T12:14:00Z"))).toBeNull();
+    const atTarget = new Date("2026-11-09T12:15:00Z");
+    const first = await buildMorning(atTarget);
+    expect(first).toMatchObject({ targetTime: "07:15", late: false });
+    expect(first?.text).toContain("07:15 target");
+    const display = (await morningDisplayStatus(first))!;
+    const receipt = await dismissCurrentMorningBrief(
+      display.snapshotHash,
+      atTarget,
+    );
+
+    await fs.writeFile(
+      file,
+      JSON.stringify({ ...settings, revision: 1, morningTime: "08:30" }),
+    );
+    const unchanged = await buildMorning(new Date("2026-11-09T12:40:00Z"));
+    expect(unchanged).toEqual(first);
+    expect(await morningDisplayStatus(unchanged)).toMatchObject({
+      dismissedAt: receipt.dismissedAt,
+    });
+    expect(await buildMorning(new Date("2026-11-10T13:29:00Z"))).toBeNull();
+    expect(await buildMorning(new Date("2026-11-10T13:32:00Z"))).toMatchObject({
+      date: "2026-11-10",
+      targetTime: "08:30",
+      late: true,
+    });
+  }));
+
+test("a settings save during composition supersedes the older target before publication", async () =>
+  isolated(async (dir) => {
+    const file = path.join(dir, "daily-brief.json");
+    const settings = { ...defaultBriefSettings(), enabled: true };
+    await fs.writeFile(file, JSON.stringify(settings));
+
+    const loaded = Promise.withResolvers<void>();
+    const readFile = fs.readFile;
+    fs.readFile = new Proxy(readFile, {
+      async apply(target, receiver, args) {
+        const data = await Reflect.apply(target, receiver, args);
+        if (args[0] === file) loaded.resolve();
+        return data;
+      },
+    });
+    const update = serializeBriefSettings(async () => {
+      await loaded.promise;
+      await fs.writeFile(
+        file,
+        JSON.stringify({ ...settings, revision: 1, morningTime: "07:15" }),
+      );
+    });
+    try {
+      expect(await buildMorning(new Date("2026-11-09T10:30:00Z"))).toBeNull();
+      expect(
+        await readMorningSnapshot("2026-11-09", settings.timezone),
+      ).toBeNull();
+    } finally {
+      fs.readFile = readFile;
+      loaded.resolve();
+      await update;
+    }
+    expect(await buildMorning(new Date("2026-11-09T12:16:00Z"))).toMatchObject({
+      targetTime: "07:15",
+      late: false,
+    });
+  }));
+
+test("weekday scheduling catches up across a skipped hour and reuses the brief through a repeated hour", async () =>
+  isolated(async (dir) => {
+    const settings = {
+      ...defaultBriefSettings(),
+      timezone: "Africa/Cairo",
+      enabled: true,
+    };
+    const file = path.join(dir, "daily-brief.json");
+    await fs.writeFile(
+      file,
+      JSON.stringify({ ...settings, morningTime: "00:30" }),
+    );
+    // Friday starts at 01:00 when daylight saving skips the midnight hour.
+    expect(await buildMorning(new Date("2026-04-23T22:00:00Z"))).toMatchObject({
+      date: "2026-04-24",
+      targetTime: "00:30",
+      late: true,
+    });
+    await fs.writeFile(
+      file,
+      JSON.stringify({ ...settings, revision: 1, morningTime: "23:45" }),
+    );
+    const original = await buildMorning(new Date("2026-10-29T20:45:00Z"));
+    expect(original).toMatchObject({
+      date: "2026-10-29",
+      targetTime: "23:45",
+      late: false,
+    });
+    // Standard time repeats Thursday's 23:00 hour. The earlier snapshot still wins.
+    expect(await buildMorning(new Date("2026-10-29T21:30:00Z"))).toEqual(
+      original,
+    );
+    expect(await buildMorning(new Date("2026-10-29T21:45:00Z"))).toEqual(
+      original,
     );
   }));

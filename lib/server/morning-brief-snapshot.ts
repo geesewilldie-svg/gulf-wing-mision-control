@@ -3,6 +3,7 @@ import path from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { briefFile } from "./brief-store";
 import { SyncError } from "./sync-store";
+import { isBriefTime } from "../daily-brief";
 import { morningBriefSelection } from "../morning-brief-selection";
 import type { MorningBrief } from "./morning-brief";
 const directory = () =>
@@ -30,6 +31,7 @@ function project(value: any, date: string, timezone: string): MorningBrief {
     typeof value.generatedAt !== "string" ||
     value.generatedAt.length > 40 ||
     !Number.isFinite(Date.parse(value.generatedAt)) ||
+    (value.targetTime !== undefined && !isBriefTime(value.targetTime)) ||
     typeof value.late !== "boolean" ||
     typeof value.text !== "string" ||
     value.text.length > 250000 ||
@@ -43,6 +45,7 @@ function project(value: any, date: string, timezone: string): MorningBrief {
     date,
     timezone,
     generatedAt: value.generatedAt,
+    ...(value.targetTime !== undefined && { targetTime: value.targetTime }),
     late: value.late,
     text: value.text,
     sources: value.sources,

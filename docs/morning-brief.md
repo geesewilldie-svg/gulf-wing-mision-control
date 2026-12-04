@@ -2,7 +2,7 @@
 
 ## Available in this increment
 
-In Nexus → Daily brief, select **Enable local weekday 5 a.m. briefs and automatic morning display**, then save. The laptop server checks every minute in the configured IANA timezone. It creates one saved snapshot per local weekday at/after 5 a.m.; if started late it catches up and labels the brief late. Sleep, power loss and a stopped server prevent timely execution. Startup or opening Nexus can catch up on the same weekday; missed days are not sent retroactively.
+In Nexus → Daily brief, enable **Weekday briefs and automatic display**, select **Weekday brief time** and save. The default is 5 a.m. in the saved IANA timezone. The laptop server checks every minute. It creates one saved snapshot per local weekday when the clock reaches the selected time. If the laptop starts later that weekday, Nexus catches up and labels a brief generated two or more clock minutes after its target as late. A sleeping laptop or stopped server delays execution. Missed days stay out of the automated schedule.
 
 Real saved tasks and dated incomplete records from the selected industry supply priorities. Co-hosting uses saved Co-hosting records; Aviation/Security use their corresponding venture records. General combines saved venture records. DEMO board missions are excluded. Industry selection is configuration, not company account isolation. [Google Calendar setup](google-calendar.md) is now available; calendar meetings, conflicts and interruptions remain explicitly unknown until that account is connected. No email is sent.
 
@@ -47,3 +47,9 @@ The legacy `morning-brief.json` now uses the same bounded file reader and known-
 Use **Dismiss on paired controllers** on the automatic morning notice to save a dismissal for that exact dated snapshot. Other paired controllers hide it on their next notice check, normally within one minute or when they return to Nexus. **Dismiss for today on this device** keeps the original browser-local behavior.
 
 Daily Brief history still opens the saved text and shows the shared dismissal time. Voice playback and spoken history use their existing device settings. The receipt records a snapshot hash and timestamp in the host's private `morning-brief-dismissals` directory. Retrying a dismissal returns the original timestamp. Clearing one snapshot has no effect on a different date, timezone or brief. Back up the receipt directory with your other private brief data.
+
+## Change the weekday brief time
+
+Set **Weekday brief time** in Daily Brief and save. Nexus applies the change to briefs that have yet to be saved. Each newly generated snapshot records its target time. A saved brief and its dismissal receipt remain available when you change the schedule later that day. Old settings without a time use 5 a.m.
+
+If a clock change skips the selected time, Nexus catches up when the local clock next passes it that day. A repeated hour still produces one brief. Calendar ranges start at the first available local minute when a date skips midnight. If a settings change is saved while a brief is being prepared, Nexus checks the saved settings again before publishing. Automatic voice playback retains its before-noon window. You can read later briefs from the notice or Daily Brief history.

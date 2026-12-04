@@ -31,6 +31,8 @@ function snapshotHash(brief: MorningBrief) {
         brief.late,
         brief.text,
         brief.sources,
+        // Keep the identity of receipts saved before snapshots recorded a target time.
+        ...(brief.targetTime !== undefined ? [brief.targetTime] : []),
       ]),
     )
     .digest("hex");

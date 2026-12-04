@@ -7,7 +7,11 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
 import { composeBrief, localParts, type BriefSettings } from "../daily-brief";
-import { loadBriefSettings, briefFile } from "./brief-store";
+import {
+  loadBriefSettings,
+  briefFile,
+  serializeBriefSettings,
+} from "./brief-store";
 import { loadBusiness } from "./business-store";
 import { loadOperations } from "./venture-store";
 import { googleEvents } from "./google-calendar";
@@ -16,6 +20,7 @@ export type MorningBrief = {
   date: string;
   timezone: string;
   generatedAt: string;
+  targetTime?: string;
   late: boolean;
   text: string;
   sources: string[];
@@ -25,9 +30,42 @@ const location = () =>
 const shared = globalThis as typeof globalThis & {
   nexusMorningQueue?: Promise<unknown>;
 };
+function isActiveWeekday(
+  settings: BriefSettings,
+  day: ReturnType<typeof localParts>,
+) {
+  return settings.enabled && day.weekday !== "Sat" && day.weekday !== "Sun";
+}
 export function morningDue(s: BriefSettings, now: Date) {
-  const p = localParts(now, s.timezone);
-  return s.enabled && !["Sat", "Sun"].includes(p.weekday) && p.time >= "05:00";
+  const day = localParts(now, s.timezone);
+  return isActiveWeekday(s, day) && day.time >= s.morningTime;
+}
+function minuteOfDay(time: string) {
+  const [hour, minute] = time.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+async function withCurrentSchedule(
+  settings: BriefSettings,
+  date: string,
+  clock: () => Date,
+  publish: (now: Date, localTime: string) => Promise<MorningBrief>,
+) {
+  return serializeBriefSettings(async () => {
+    const current = await loadBriefSettings(),
+      now = clock();
+    const day = localParts(now, current.timezone);
+    if (
+      current.revision !== settings.revision ||
+      current.timezone !== settings.timezone ||
+      current.morningTime !== settings.morningTime ||
+      day.date !== date ||
+      !isActiveWeekday(current, day) ||
+      day.time < current.morningTime
+    )
+      return null;
+    return publish(now, day.time);
+  });
 }
 async function readLegacyMorning(): Promise<MorningBrief | null> {
   const file = location();
@@ -44,19 +82,24 @@ export async function readMorning(
   );
 }
 export async function buildMorning(
-  now = new Date(),
+  fixedNow?: Date,
 ): Promise<MorningBrief | null> {
+  const clock = () => fixedNow ?? new Date();
   const work = (shared.nexusMorningQueue ?? Promise.resolve())
     .catch(() => {})
     .then(async () => {
-      const s = await loadBriefSettings();
-      if (!morningDue(s, now)) return null;
+      const s = await loadBriefSettings(),
+        now = clock();
       const p = localParts(now, s.timezone);
+      if (!isActiveWeekday(s, p)) return null;
       const cached = await readMorningSnapshot(p.date, s.timezone);
       if (cached) return cached;
+      if (p.time < s.morningTime) return null;
       const old = await readLegacyMorning();
       if (old?.date === p.date && old.timezone === s.timezone)
-        return publishMorningSnapshot(old);
+        return withCurrentSchedule(s, p.date, clock, () =>
+          publishMorningSnapshot(old),
+        );
       const candidates: {
         title: string;
         due: string;
@@ -137,29 +180,40 @@ export async function buildMorning(
               "Unknown: calendar connection required to flag interruptions.",
             )
             .replace(/: 0 calendar items/g, ": calendar unavailable");
-      const result: MorningBrief = {
-        version: 1,
-        date: p.date,
-        timezone: s.timezone,
-        generatedAt: now.toISOString(),
-        late: p.time > "05:01",
-        text,
-        sources,
-      };
-      const selected = await publishMorningSnapshot(result);
-      const target = location(),
-        temp = target + "." + randomBytes(8).toString("hex") + ".tmp";
-      await fs.mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-      try {
-        await fs.writeFile(temp, JSON.stringify(selected), {
-          flag: "wx",
-          mode: 0o600,
-        });
-        await fs.rename(temp, target);
-      } finally {
-        await fs.rm(temp, { force: true });
-      }
-      return selected;
+      return withCurrentSchedule(
+        s,
+        p.date,
+        clock,
+        async (publishedAt, localTime) => {
+          const result: MorningBrief = {
+            version: 1,
+            date: p.date,
+            timezone: s.timezone,
+            generatedAt: publishedAt.toISOString(),
+            targetTime: s.morningTime,
+            late: minuteOfDay(localTime) > minuteOfDay(s.morningTime) + 1,
+            text,
+            sources,
+          };
+          const selected = await publishMorningSnapshot(result);
+          const target = location(),
+            temp = target + "." + randomBytes(8).toString("hex") + ".tmp";
+          await fs.mkdir(path.dirname(target), {
+            recursive: true,
+            mode: 0o700,
+          });
+          try {
+            await fs.writeFile(temp, JSON.stringify(selected), {
+              flag: "wx",
+              mode: 0o600,
+            });
+            await fs.rename(temp, target);
+          } finally {
+            await fs.rm(temp, { force: true });
+          }
+          return selected;
+        },
+      );
     });
   shared.nexusMorningQueue = work.catch(() => {});
   return work;

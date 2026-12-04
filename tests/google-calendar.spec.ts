@@ -150,6 +150,20 @@ test("calendar parser excludes cancelled/declined events and respects exclusive 
       { email: "owner@example.test", responseStatus: "accepted" },
     ],
   };
+  const skippedMidnight = parseGoogleEvent(
+    {
+      ...event,
+      start: { date: "2026-04-24" },
+      end: { date: "2026-04-25" },
+    },
+    "primary",
+    "Africa/Cairo",
+  );
+  expect(skippedMidnight).toMatchObject({
+    allDay: true,
+    start: "2026-04-23T22:00:00.000Z",
+    end: "2026-04-24T21:00:00.000Z",
+  });
   const e = parseGoogleEvent(event, "primary", "America/New_York");
   expect(e?.start).toBe("2026-11-09T05:00:00.000Z");
   expect(e?.end).toBe("2026-11-10T05:00:00.000Z");

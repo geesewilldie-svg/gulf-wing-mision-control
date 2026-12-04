@@ -1,4 +1,5 @@
 "use client";
+import { isBriefTime } from "@/lib/daily-brief";
 import { useEffect, useRef, useState } from "react";
 import type { MorningBrief } from "@/lib/server/morning-brief";
 export default function SavedMorningBrief({
@@ -74,6 +75,7 @@ export default function SavedMorningBrief({
         typeof b.text !== "string" ||
         b.text.length > 250000 ||
         typeof b.generatedAt !== "string" ||
+        (b.targetTime !== undefined && !isBriefTime(b.targetTime)) ||
         typeof b.late !== "boolean" ||
         !Array.isArray(b.sources) ||
         b.sources.length > 100 ||
@@ -150,7 +152,10 @@ export default function SavedMorningBrief({
         <section aria-label="Saved morning brief snapshot">
           <h4>Saved snapshot · {brief.date}</h4>
           <p style={{ overflowWrap: "anywhere" }}>
-            {brief.timezone} · Generated {brief.generatedAt} ·{" "}
+            {brief.timezone}
+            {brief.targetTime && <> · Target {brief.targetTime}</>}
+            {" · Generated "}
+            {brief.generatedAt} ·{" "}
             {brief.late ? "Generated late" : "Generated on schedule"}
           </p>
           <p>Historical snapshot, not current task or calendar verification.</p>

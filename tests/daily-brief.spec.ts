@@ -84,9 +84,22 @@ test("malformed tasks are rejected and local scheduling can be enabled", () => {
     }),
   ).toThrow();
 });
+test("legacy settings default to 05:00 and explicit weekday times are validated", () => {
+  const { morningTime: _legacyField, ...legacy } = defaultBriefSettings();
+  expect(validBriefSettings(legacy).morningTime).toBe("05:00");
+  expect(
+    validBriefSettings({ ...legacy, morningTime: "19:30" }).morningTime,
+  ).toBe("19:30");
+  for (const morningTime of ["24:00", "7:15", "07:15:00", "", null])
+    expect(() => validBriefSettings({ ...legacy, morningTime })).toThrow(
+      "weekday brief time",
+    );
+});
+
 test("private tasks persist, stale saves fail and display access is denied", async ({
   context,
   playwright,
+  baseURL,
 }) => {
   const request = context.request;
   expect((await request.get("/api/sync/brief")).status()).toBe(401);
@@ -94,6 +107,7 @@ test("private tasks persist, stale saves fail and display access is denied", asy
   const settings = await (await request.get("/api/sync/brief")).json();
   const next = {
     ...settings,
+    morningTime: "06:45",
     tasks: [
       {
         id: "real",
@@ -113,8 +127,16 @@ test("private tasks persist, stale saves fail and display access is denied", asy
   expect(
     (await (await request.get("/api/sync/brief")).json()).tasks[0].title,
   ).toBe("Prepare real proposal");
+  const saved = await (await request.get("/api/sync/brief")).json();
+  const { morningTime, ...legacyClient } = saved;
+  expect(morningTime).toBe("06:45");
+  const legacySave = await request.put("/api/sync/brief", {
+    data: legacyClient,
+  });
+  expect(legacySave.status()).toBe(200);
+  expect((await legacySave.json()).morningTime).toBe("06:45");
   const display = await playwright.request.newContext({
-    baseURL: "http://127.0.0.1:3000",
+    baseURL,
     extraHTTPHeaders: { Cookie: fixtureCookieHeader("display") },
   });
 
@@ -129,6 +151,7 @@ test("daily brief task controls work on the Nexus page", async ({
   await fixtureRole(context, "controller");
   await page.goto("/nexus");
   await page.getByRole("button", { name: "Daily brief", exact: true }).click();
+  await page.getByLabel("Weekday brief time", { exact: true }).fill("07:15");
   await page.getByLabel("New real task").fill("Synthetic mobile task");
   await page.getByRole("button", { name: "Add task", exact: true }).click();
   await page
@@ -139,6 +162,7 @@ test("daily brief task controls work on the Nexus page", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Preview task brief" }).click();
   await expect(page.locator("pre")).toContainText("Synthetic mobile task");
+  await expect(page.locator("pre")).toContainText("07:15 target");
   await expect(page.locator("pre")).toContainText(
     "Google Calendar is not connected",
   );
@@ -147,4 +171,7 @@ test("daily brief task controls work on the Nexus page", async ({
   await expect(
     page.getByRole("checkbox", { name: "Synthetic mobile task" }),
   ).toBeVisible();
+  await expect(
+    page.getByLabel("Weekday brief time", { exact: true }),
+  ).toHaveValue("07:15");
 });

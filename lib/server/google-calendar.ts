@@ -1,7 +1,7 @@
 import {
   addDays,
   localParts,
-  zonedInstant,
+  zonedDayStart,
   type BriefSettings,
   type CalendarItem,
 } from "../daily-brief";
@@ -34,7 +34,7 @@ export function parseGoogleEvent(
     return null;
   const allDay = !!raw.start?.date;
   const instant = (v: any) =>
-    v?.dateTime || (v?.date ? zonedInstant(v.date, "00:00", zone) : "");
+    v?.dateTime || (v?.date ? zonedDayStart(v.date, zone) : "");
   let start, end;
   try {
     start = instant(raw.start);
@@ -111,8 +111,8 @@ export async function googleEvents(
             singleEvents: "true",
             orderBy: "startTime",
             maxResults: "250",
-            timeMin: zonedInstant(day, "00:00", settings.timezone),
-            timeMax: zonedInstant(addDays(day, 7), "00:00", settings.timezone),
+            timeMin: zonedDayStart(day, settings.timezone),
+            timeMax: zonedDayStart(addDays(day, 7), settings.timezone),
             timeZone: settings.timezone,
             ...(next ? { pageToken: next } : {}),
           }).forEach(([k, v]) => url.searchParams.set(k, v));

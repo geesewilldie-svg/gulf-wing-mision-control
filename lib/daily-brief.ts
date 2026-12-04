@@ -11,6 +11,7 @@ export type BriefSettings = {
   company: string;
   industry: "Co-hosting" | "Aviation" | "Security Operations" | "General";
   timezone: string;
+  morningTime: string;
   calendars: string[];
   deepStart: string;
   deepEnd: string;
@@ -29,12 +30,18 @@ export type CalendarItem = {
   declined?: boolean;
   transparent?: boolean;
 };
+const defaultMorningTime = "05:00";
+export function isBriefTime(value: unknown): value is string {
+  return typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+}
+
 export const defaultBriefSettings = (): BriefSettings => ({
   revision: 0,
   enabled: false,
   company: "Gulf Wing Co-hosting",
   industry: "Co-hosting",
   timezone: "America/New_York",
+  morningTime: defaultMorningTime,
   calendars: ["primary"],
   deepStart: "08:00",
   deepEnd: "11:00",
@@ -73,9 +80,15 @@ export function validBriefSettings(v: unknown): BriefSettings {
   } catch {
     throw Error("Choose a valid IANA timezone.");
   }
-  const hh = (t: unknown) =>
-    typeof t === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-  if (!hh(s.deepStart) || !hh(s.deepEnd) || s.deepStart >= s.deepEnd)
+  const morningTime =
+    s.morningTime === undefined ? defaultMorningTime : s.morningTime;
+  if (!isBriefTime(morningTime))
+    throw Error("Choose a valid weekday brief time.");
+  if (
+    !isBriefTime(s.deepStart) ||
+    !isBriefTime(s.deepEnd) ||
+    s.deepStart >= s.deepEnd
+  )
     throw Error("Choose a valid same-day deep-work block.");
   const ids = new Set<string>();
   const tasks = s.tasks.map((t) => {
@@ -109,6 +122,7 @@ export function validBriefSettings(v: unknown): BriefSettings {
     company: s.company.trim(),
     industry: s.industry,
     timezone: s.timezone,
+    morningTime,
     calendars: s.calendars,
     deepStart: s.deepStart,
     deepEnd: s.deepEnd,
@@ -155,6 +169,29 @@ export function zonedInstant(day: string, time: string, zone: string) {
     "This local time is ambiguous or unavailable; review timezone settings.",
   );
 }
+export function zonedDayStart(day: string, zone: string) {
+  const anchor = Date.parse(day + "T00:00:00Z");
+  if (
+    !Number.isFinite(anchor) ||
+    new Date(anchor).toISOString().slice(0, 10) !== day
+  )
+    throw Error("Choose a valid local date.");
+  try {
+    return zonedInstant(day, "00:00", zone);
+  } catch {
+    // Some clock changes skip local midnight. Use the first available minute
+    // on or after the requested date for day-based ranges.
+    const minute = 60_000;
+    let low = anchor / minute - 36 * 60,
+      high = anchor / minute + 36 * 60;
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      if (localParts(new Date(mid * minute), zone).date < day) low = mid + 1;
+      else high = mid;
+    }
+    return new Date(low * minute).toISOString();
+  }
+}
 const short = (s: string, n = 110) =>
   s
     .replace(/<[^>]*>/g, " ")
@@ -184,10 +221,8 @@ export function composeBrief(
       Number.isFinite(Date.parse(e.end)) &&
       Date.parse(e.end) > Date.parse(e.start),
   );
-  const dayStart = Date.parse(zonedInstant(p.date, "00:00", settings.timezone)),
-    dayEnd = Date.parse(
-      zonedInstant(addDays(p.date, 1), "00:00", settings.timezone),
-    );
+  const dayStart = Date.parse(zonedDayStart(p.date, settings.timezone)),
+    dayEnd = Date.parse(zonedDayStart(addDays(p.date, 1), settings.timezone));
   const today = usable
     .filter((e) => Date.parse(e.start) < dayEnd && Date.parse(e.end) > dayStart)
     .sort((a, b) => a.start.localeCompare(b.start));
@@ -199,7 +234,7 @@ export function composeBrief(
     }).format(new Date(iso));
   const lines = [
     `NEXUS | ${short(settings.company, 60)} | ${p.date}`,
-    `Weekday brief · 5 a.m. target · ${settings.timezone}`,
+    `Weekday brief · ${settings.morningTime} target · ${settings.timezone}`,
     "TODAY",
   ];
   if (!today.length)

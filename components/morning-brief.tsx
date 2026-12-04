@@ -125,8 +125,9 @@ export default function MorningBriefNotice({
         <>
           <h2>Your morning brief · {view.brief.date}</h2>
           <p>
-            {view.brief.late ? "Generated after the 5 a.m. target. " : ""}
-            Saved snapshot · {view.brief.timezone}.
+            Saved snapshot · {view.brief.timezone}
+            {view.brief.targetTime && <> · Target {view.brief.targetTime}</>}
+            {view.brief.late && <> · Generated late</>}
           </p>
           {voiceActive && <p>Ask “read my morning brief” to hear it.</p>}
           {view.display?.available === false && (
