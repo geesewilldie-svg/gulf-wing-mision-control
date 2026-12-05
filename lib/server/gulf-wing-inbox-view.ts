@@ -7,7 +7,12 @@ import { SyncError } from "./sync-store";
 export async function loadGulfWingInbox({
   env = process.env,
   fetchImpl = fetch,
-}: { env?: NodeJS.ProcessEnv; fetchImpl?: typeof fetch } = {}): Promise<{
+  signal,
+}: {
+  env?: NodeJS.ProcessEnv;
+  fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
+} = {}): Promise<{
   companyId: string;
   source: "local" | "remote";
   events: ReturnType<typeof projectGulfWingInboxEvent>[];
@@ -45,12 +50,15 @@ export async function loadGulfWingInbox({
         .update(t + ".")
         .update(b)
         .digest();
+    const deadline = AbortSignal.timeout(8000);
+    const fetchSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
+    fetchSignal.throwIfAborted();
     const response = await fetchImpl(
       remote + "/api/integrations/gulf-wing/inbox",
       {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(8000),
+        signal: fetchSignal,
         headers: {
           "Content-Type": "application/json",
           "x-gw-timestamp": stamp,

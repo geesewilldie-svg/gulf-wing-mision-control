@@ -11,7 +11,7 @@ export async function POST(request: Request) {
   try {
     sameOrigin(request);
     await authorized(request, true);
-    const inbox = await loadGulfWingInbox();
+    const inbox = await loadGulfWingInbox({ signal: request.signal });
     await authorized(request, true);
     return response(inbox);
   } catch (error) {

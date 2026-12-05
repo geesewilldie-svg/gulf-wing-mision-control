@@ -177,6 +177,47 @@ test("remote reads refuse unsigned, replayed, wrong-company and oversized replie
   ).rejects.toMatchObject({ status: 503 });
   expect(calls).toBe(0);
 });
+test("cancelling an inbox refresh stops the remote request", async () => {
+  const env: NodeJS.ProcessEnv = {
+    NODE_ENV: "test",
+    GULF_WING_COMPANY_ID: event.companyId,
+    GULF_WING_INBOX_READ_KEY: readKey,
+    GULF_WING_INBOX_URL: "https://inbox.example.test",
+  };
+  const controller = new AbortController();
+  const started = Promise.withResolvers<AbortSignal>();
+  const fetchImpl: typeof fetch = async (_input, init) => {
+    const signal = init!.signal!;
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), {
+        once: true,
+      });
+      started.resolve(signal);
+    });
+  };
+  const pending = loadGulfWingInbox({
+    env,
+    fetchImpl,
+    signal: controller.signal,
+  });
+  const remoteSignal = await started.promise;
+  controller.abort();
+  expect(remoteSignal.aborted).toBe(true);
+  await expect(pending).rejects.toMatchObject({ status: 503 });
+
+  let calledAfterAbort = false;
+  await expect(
+    loadGulfWingInbox({
+      env,
+      signal: controller.signal,
+      fetchImpl: async () => {
+        calledAfterAbort = true;
+        return new Response(null, { status: 503 });
+      },
+    }),
+  ).rejects.toMatchObject({ status: 503 });
+  expect(calledAfterAbort).toBe(false);
+});
 test("inbox API rejects anonymous, display and foreign-origin access", async ({
   request,
 }) => {
