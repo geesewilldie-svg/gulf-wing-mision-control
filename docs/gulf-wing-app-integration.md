@@ -2,6 +2,10 @@
 
 This branch adds a dedicated server-to-server receiver for the separate Gulf Wing property-service app. It is disabled until configured. It does not use, expose, or change Controller/display pairing, named app accounts, the shared workspace, business-knowledge records, banking, payments or payroll. It accepts a small operational event summary into a separate append-only SQLite inbox for operator review.
 
+## Product and pilot scope
+
+**NEXUS Service Pro** is the commercial name of the existing Gulf Wing Turnovers app. Gulf Wing Technologies owns the product; Gulf Wing Cohosting is the internal pilot and can keep its own branding. Service Pro runs independently, and this Mission Control connection is optional. Service Pro remains the system of record for jobs, including both residential housekeeping and vacation-rental turnovers. Only the minimal receipt fields below cross the connection; residential access instructions, cleaner identities and homeowner messages do not. This name does not change the existing protocol, routes, or repository.
+
 ## Host configuration
 
 Use Node 24 and persistent local storage. Supply `GULF_WING_COMPANY_ID` (1–120 ASCII letters, digits, underscores or hyphens) and `GULF_WING_INTEGRATION_KEY` (64 lowercase hex characters representing 32 random secret bytes) through the Nexus host's secure environment. Generate the key in a trusted password manager or terminal; enter it directly into host secrets, never chat, source control or browser/mobile configuration. The app sender must use the identical company ID and key. Controller pairing codes are unrelated and must not be reused.
