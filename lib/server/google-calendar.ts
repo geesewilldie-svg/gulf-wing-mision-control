@@ -76,6 +76,7 @@ export async function googleEvents(
   settings: BriefSettings,
   now: Date,
   transport: GoogleTransport = fetch,
+  signal?: AbortSignal,
 ) {
   const accounts = (await googleAccounts()).filter((a) => a.calendar);
   if (!accounts.length)
@@ -85,12 +86,24 @@ export async function googleEvents(
     warnings: string[] = [];
   let succeeded = 0,
     totalPages = 0;
+  const request: GoogleTransport = signal
+    ? (url, init) => {
+        signal.throwIfAborted();
+        return transport(url, {
+          ...init,
+          signal: init?.signal
+            ? AbortSignal.any([signal, init.signal])
+            : signal,
+        });
+      }
+    : transport;
   for (const account of accounts) {
     try {
+      signal?.throwIfAborted();
       const token = await googleAccessToken(
         account.id,
         GOOGLE_SCOPE,
-        transport,
+        request,
       );
       for (const calendar of settings.calendars) {
         let next = "",
@@ -119,7 +132,7 @@ export async function googleEvents(
           const data = await googleJson(
             url.toString(),
             { headers: { Authorization: "Bearer " + token } },
-            transport,
+            request,
           );
           if (!Array.isArray(data.items))
             throw new SyncError(
@@ -148,6 +161,7 @@ export async function googleEvents(
           );
       }
     } catch {
+      signal?.throwIfAborted();
       warnings.push(
         "Calendar unavailable for " +
           account.email +

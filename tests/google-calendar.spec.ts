@@ -18,6 +18,7 @@ import {
   GOOGLE_REDIRECT,
 } from "../lib/server/google-calendar";
 import { defaultBriefSettings } from "../lib/daily-brief";
+import { buildMorning, readMorning } from "../lib/server/morning-brief";
 test("OAuth uses PKCE, one-use state and encrypted tokens; refresh and calendar requests use fixed Google origins", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "nexus-google-")),
     previous = process.env.GW_SYNC_DATA_DIR;
@@ -119,6 +120,66 @@ test("OAuth uses PKCE, one-use state and encrypted tokens; refresh and calendar 
       partialTransport,
     );
     expect(partial.warnings).toHaveLength(1);
+
+    const now = new Date("2026-11-09T13:00:00Z");
+    await writeFile(
+      path.join(dir, "daily-brief.json"),
+      JSON.stringify({ ...defaultBriefSettings(), enabled: true }),
+    );
+    const cutoff = new AbortController();
+    const secondPage = Promise.withResolvers<AbortSignal>();
+    const finishLate = Promise.withResolvers<Response>();
+    const savedFetch = globalThis.fetch;
+    const savedTimeout = AbortSignal.timeout;
+    let calendarRequests = 0;
+    AbortSignal.timeout = (ms) =>
+      ms === 30_000 ? cutoff.signal : savedTimeout(ms);
+    globalThis.fetch = async (_url, init) => {
+      calendarRequests++;
+      if (calendarRequests === 1)
+        return Response.json({
+          nextPageToken: "pending-page",
+          items: [
+            {
+              id: "partial-item",
+              summary: "Private partial calendar fixture",
+              start: { dateTime: "2026-11-09T13:00:00Z" },
+              end: { dateTime: "2026-11-09T14:00:00Z" },
+            },
+          ],
+        });
+      secondPage.resolve(init!.signal!);
+      // A late response must not hold up or change the saved brief.
+      return finishLate.promise;
+    };
+    const pendingBrief = buildMorning(now);
+    try {
+      const signal = await Promise.race([
+        secondPage.promise,
+        pendingBrief.then(() => {
+          throw Error("Expected a second Calendar page.");
+        }),
+      ]);
+      expect(signal.aborted).toBe(false);
+      cutoff.abort(new DOMException("Synthetic deadline", "TimeoutError"));
+      expect(signal.aborted).toBe(true);
+      const saved = await pendingBrief;
+      expect(saved?.text).toContain("Google Calendar did not finish in time.");
+      expect(saved?.text).not.toContain("Private partial calendar fixture");
+      expect(saved?.sources).toContain("Saved real Nexus tasks");
+      expect(saved?.sources).not.toContain("Google Calendar (read-only)");
+      expect(await readMorning(now)).toEqual(saved);
+      expect(await buildMorning(now)).toEqual(saved);
+      expect(calendarRequests).toBe(2);
+    } finally {
+      cutoff.abort();
+      finishLate.resolve(
+        Response.json({ items: [], nextPageToken: "unexpected" }),
+      );
+      globalThis.fetch = savedFetch;
+      AbortSignal.timeout = savedTimeout;
+      await pendingBrief;
+    }
     await disconnectGoogle();
     expect((await googleStatus()).connected).toBe(false);
     const denied = await beginGoogle();

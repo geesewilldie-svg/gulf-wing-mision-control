@@ -22,6 +22,8 @@ Daily Brief now shows the saved schedule status, next weekday target, and today'
 
 The schedule status now shows the most recent automatic check, including failures. Simultaneous live requests share one check, and a failure streak produces one console warning. See [automatic check status](morning-brief.md#read-the-saved-schedule-status).
 
+The morning brief now has a 30-second Calendar deadline across Google account and page requests. On timeout it saves local priorities, marks Calendar information unknown, and ignores late responses. See [morning brief Calendar behavior](morning-brief.md#available-in-this-increment).
+
 ## Latest company setup increment — December 2, 2026
 
 Turnovers `codex/cleaning-saas-foundation` now includes `8ba7ded`: scoped company-bound manager display setup (name, public support email, default scheduling zone), visible company context, future report-name snapshots and new scheduling defaults. Existing reports/times remain unchanged. Identity/domains/service keys and role grants are not editable; unbound pilot conversion, stale writes and corrupt/foreign/colliding retained records are refused. The guide links existing staff/customer invitation and property/service tools, not a new provisioning/admin console. See `platform/docs/COMPANY_SETUP.md` and `commercial/CURRENT_RELEASE.md` in the employee repo.

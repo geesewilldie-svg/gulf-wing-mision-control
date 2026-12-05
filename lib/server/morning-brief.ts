@@ -148,6 +148,25 @@ export async function readMorning(
     (await readLegacyMorning())
   );
 }
+
+async function readMorningCalendar(settings: BriefSettings, now: Date) {
+  const signal = AbortSignal.timeout(30_000);
+  let onTimeout!: () => void;
+  const deadline = new Promise<never>((_, reject) => {
+    onTimeout = () => reject(signal.reason);
+    signal.addEventListener("abort", onTimeout, { once: true });
+  });
+  try {
+    // The deadline also covers waiting for another request to release Google's token lock.
+    return await Promise.race([
+      googleEvents(settings, now, fetch, signal),
+      deadline,
+    ]);
+  } finally {
+    signal.removeEventListener("abort", onTimeout);
+  }
+}
+
 export function buildMorning(fixedNow?: Date): Promise<MorningBrief | null> {
   if (fixedNow === undefined && shared.nexusMorningLiveCheck)
     return shared.nexusMorningLiveCheck;
@@ -177,13 +196,15 @@ export function buildMorning(fixedNow?: Date): Promise<MorningBrief | null> {
       let calendarAvailable = false;
       let events: import("../daily-brief").CalendarItem[] = [];
       try {
-        const calendar = await googleEvents(s, now);
+        const calendar = await readMorningCalendar(s, now);
         events = calendar.events;
         warnings.push(...calendar.warnings);
         calendarAvailable = calendar.warnings.length === 0;
-      } catch {
+      } catch (error) {
         warnings.push(
-          "Google Calendar unavailable or not connected. Meetings, conflicts and availability are unknown.",
+          error instanceof DOMException && error.name === "TimeoutError"
+            ? "Google Calendar did not finish in time. Meetings, conflicts and availability are unknown."
+            : "Google Calendar unavailable or not connected. Meetings, conflicts and availability are unknown.",
         );
       }
       const sources = ["Saved real Nexus tasks"];
