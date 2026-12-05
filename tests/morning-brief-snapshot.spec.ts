@@ -11,6 +11,7 @@ import {
   buildMorning,
   readMorning,
   readMorningSchedule,
+  runScheduledMorning,
   morningDue,
   type MorningBrief,
 } from "../lib/server/morning-brief";
@@ -497,4 +498,88 @@ test("schedule status reports snapshot metadata and preserves a damaged snapshot
       snapshot: null,
     });
     expect(await fs.readFile(target, "utf8")).toBe("damaged dated brief");
+  }));
+
+test("overlapping live requests share one morning check without updating the timer status", async () =>
+  isolated(async () => {
+    const before = (await readMorningSchedule()).automaticCheck;
+    const first = buildMorning();
+    expect(buildMorning()).toBe(first);
+    await expect(first).resolves.toBeNull();
+    const next = buildMorning();
+    expect(next).not.toBe(first);
+    await expect(next).resolves.toBeNull();
+    expect((await readMorningSchedule()).automaticCheck).toEqual(before);
+  }));
+
+test("the automatic check reports progress, suppresses repeated warnings, and recovers", async () =>
+  isolated(async (dir) => {
+    const settingsFile = path.join(dir, "daily-brief.json");
+    const settings = { ...defaultBriefSettings(), enabled: true };
+    await fs.writeFile(settingsFile, JSON.stringify(settings));
+    const now = new Date("2026-11-09T13:00:00Z");
+    await publishMorningSnapshot(brief);
+    const snapshots = path.join(dir, "morning-brief-snapshots");
+    const [name] = await fs.readdir(snapshots);
+    const snapshot = path.join(snapshots, name);
+    await fs.writeFile(snapshot, "private damaged data");
+
+    const entered = Promise.withResolvers<void>();
+    const unblock = Promise.withResolvers<void>();
+    let first = true;
+    const readFile = fs.readFile;
+    const warn = console.warn;
+    let warnings = 0;
+    fs.readFile = new Proxy(readFile, {
+      async apply(target, receiver, args) {
+        if (first && args[0] === settingsFile) {
+          first = false;
+          entered.resolve();
+          await unblock.promise;
+        }
+        return Reflect.apply(target, receiver, args);
+      },
+    });
+    console.warn = () => {
+      warnings++;
+    };
+    const check = runScheduledMorning(now);
+    try {
+      await entered.promise;
+      expect(runScheduledMorning(now)).toBe(check);
+      expect((await readMorningSchedule(now)).automaticCheck).toEqual({
+        state: "running",
+        at: now.toISOString(),
+      });
+      unblock.resolve();
+      await check;
+      const failed = await readMorningSchedule(now);
+      expect(failed.automaticCheck).toEqual({
+        state: "failed",
+        at: now.toISOString(),
+      });
+      expect(JSON.stringify(failed)).not.toContain("private damaged data");
+      await runScheduledMorning(now);
+      expect(warnings).toBe(1);
+      expect(await fs.readFile(snapshot, "utf8")).toBe("private damaged data");
+
+      await fs.writeFile(snapshot, JSON.stringify(brief));
+      await runScheduledMorning(now);
+      expect((await readMorningSchedule(now)).automaticCheck?.state).toBe(
+        "saved",
+      );
+      await fs.writeFile(
+        settingsFile,
+        JSON.stringify({ ...settings, enabled: false }),
+      );
+      await runScheduledMorning(now);
+      expect((await readMorningSchedule(now)).automaticCheck?.state).toBe(
+        "idle",
+      );
+    } finally {
+      fs.readFile = readFile;
+      console.warn = warn;
+      unblock.resolve();
+      await check;
+    }
   }));

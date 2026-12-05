@@ -12,6 +12,13 @@ const stateText: Record<MorningScheduleStatus["state"], string> = {
   unavailable: "Today’s saved brief could not be read.",
 };
 
+const automaticText = {
+  running: "Automatic check started at",
+  saved: "Automatic check confirmed a saved brief at",
+  idle: "Automatic check finished at",
+  failed: "Automatic check could not finish at",
+};
+
 const dayLabel = (date: string) =>
   new Date(date + "T12:00:00Z").toLocaleDateString(undefined, {
     timeZone: "UTC",
@@ -119,8 +126,22 @@ export default function MorningScheduleStatusCard({
               {status.snapshot.late && <> · Generated late</>}
             </p>
           )}
+          {status.automaticCheck && (
+            <p>
+              {automaticText[status.automaticCheck.state]}{" "}
+              <time dateTime={status.automaticCheck.at}>
+                {new Date(status.automaticCheck.at).toLocaleString(undefined, {
+                  timeZone: status.timezone,
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </time>
+            </p>
+          )}
           <p>
-            Checked at{" "}
+            Status read at{" "}
             <time dateTime={status.checkedAt}>
               {localClock(status.checkedAt, status.timezone)}
             </time>{" "}

@@ -241,6 +241,10 @@ test("morning schedule status requires a paired controller and exposes no privat
   expect(result.status()).toBe(200);
   const status = await result.json();
   expect(status).toHaveProperty("checkedAt");
+  expect(status.automaticCheck).toMatchObject({
+    state: expect.stringMatching(/^(running|saved|idle|failed)$/),
+    at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/),
+  });
   expect(status).not.toHaveProperty("text");
   expect(status).not.toHaveProperty("sources");
   if (status.snapshot) {

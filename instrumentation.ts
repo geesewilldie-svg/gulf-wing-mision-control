@@ -16,17 +16,13 @@ export async function register() {
   }
   const { startWorkJournal } = await import("./lib/server/work-journal");
   startWorkJournal();
-  const { buildMorning } = await import("./lib/server/morning-brief");
+  const { runScheduledMorning } = await import("./lib/server/morning-brief");
   const globalScheduler = globalThis as typeof globalThis & {
     nexusBriefTimer?: ReturnType<typeof setInterval>;
   };
   if (globalScheduler.nexusBriefTimer) return;
   const tick = () => {
-    void buildMorning().catch(() => {
-      console.warn(
-        "Nexus morning brief unavailable; inspect settings and private storage.",
-      );
-    });
+    void runScheduledMorning();
   };
   globalScheduler.nexusBriefTimer = setInterval(tick, 60_000);
   globalScheduler.nexusBriefTimer.unref();

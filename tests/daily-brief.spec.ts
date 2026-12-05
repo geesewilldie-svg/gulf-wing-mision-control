@@ -1,4 +1,5 @@
 import { fixtureRole, fixtureCookieHeader } from "./helpers/access";
+import type { MorningScheduleStatus } from "../lib/server/morning-brief";
 import { test, expect } from "@playwright/test";
 import {
   defaultBriefSettings,
@@ -180,7 +181,7 @@ test("saved schedule status refreshes after saving and when the controller retur
   context,
 }) => {
   await fixtureRole(context);
-  let status = {
+  let status: MorningScheduleStatus = {
     date: "2026-11-09",
     timezone: "America/New_York",
     targetTime: "07:15",
@@ -188,6 +189,7 @@ test("saved schedule status refreshes after saving and when the controller retur
     state: "scheduled",
     nextDate: "2026-11-09",
     snapshot: null,
+    automaticCheck: null,
   };
   await page.route("**/api/sync/brief/morning/status", (route) =>
     route.fulfill({ json: status }),
@@ -214,6 +216,7 @@ test("saved schedule status refreshes after saving and when the controller retur
     state: "due",
     checkedAt: "2026-11-09T14:00:00.000Z",
     nextDate: "2026-11-10",
+    automaticCheck: { state: "failed", at: "2026-11-09T13:59:00.000Z" },
   };
   await page.evaluate(() =>
     document.dispatchEvent(new Event("visibilitychange")),
@@ -222,6 +225,9 @@ test("saved schedule status refreshes after saving and when the controller retur
     "Today’s brief is due and still waiting to be saved.",
   );
   await expect(section.getByText(/Next target.*Tuesday.*8:30/)).toBeVisible();
+  await expect(
+    section.getByText(/Automatic check could not finish at/),
+  ).toBeVisible();
   await expect(
     section.locator("time").filter({ hasText: "Tuesday" }),
   ).toHaveAttribute("datetime", "2026-11-10T08:30");

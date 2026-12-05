@@ -30,6 +30,10 @@ export type MorningBrief = {
   text: string;
   sources: string[];
 };
+type MorningSchedulerCheck = {
+  state: "running" | "saved" | "idle" | "failed";
+  at: string;
+};
 export type MorningScheduleStatus = {
   date: string;
   timezone: string;
@@ -38,12 +42,16 @@ export type MorningScheduleStatus = {
   state: "paused" | "weekend" | "scheduled" | "due" | "saved" | "unavailable";
   nextDate: string | null;
   snapshot: Pick<MorningBrief, "generatedAt" | "targetTime" | "late"> | null;
+  automaticCheck: MorningSchedulerCheck | null;
 };
 
 const location = () =>
   path.join(path.dirname(briefFile()), "morning-brief.json");
 const shared = globalThis as typeof globalThis & {
   nexusMorningQueue?: Promise<unknown>;
+  nexusMorningLiveCheck?: Promise<MorningBrief | null>;
+  nexusMorningTimerCheck?: Promise<void>;
+  nexusMorningTimerStatus?: MorningSchedulerCheck;
 };
 function isActiveWeekday(
   settings: BriefSettings,
@@ -58,6 +66,7 @@ export function morningDue(s: BriefSettings, now: Date) {
 export async function readMorningSchedule(
   now = new Date(),
 ): Promise<MorningScheduleStatus> {
+  const automaticCheck = shared.nexusMorningTimerStatus ?? null;
   const settings = await loadBriefSettings();
   const day = localParts(now, settings.timezone);
   let saved: MorningBrief | null = null;
@@ -89,6 +98,7 @@ export async function readMorningSchedule(
     checkedAt: now.toISOString(),
     state,
     nextDate,
+    automaticCheck,
     snapshot: saved && {
       generatedAt: saved.generatedAt,
       targetTime: saved.targetTime,
@@ -138,9 +148,9 @@ export async function readMorning(
     (await readLegacyMorning())
   );
 }
-export async function buildMorning(
-  fixedNow?: Date,
-): Promise<MorningBrief | null> {
+export function buildMorning(fixedNow?: Date): Promise<MorningBrief | null> {
+  if (fixedNow === undefined && shared.nexusMorningLiveCheck)
+    return shared.nexusMorningLiveCheck;
   const clock = () => fixedNow ?? new Date();
   const work = (shared.nexusMorningQueue ?? Promise.resolve())
     .catch(() => {})
@@ -272,6 +282,46 @@ export async function buildMorning(
         },
       );
     });
-  shared.nexusMorningQueue = work.catch(() => {});
+  shared.nexusMorningQueue = work.then(
+    () => {},
+    () => {},
+  );
+  if (fixedNow === undefined) {
+    shared.nexusMorningLiveCheck = work;
+    const clear = () => {
+      delete shared.nexusMorningLiveCheck;
+    };
+    void work.then(clear, clear);
+  }
+  return work;
+}
+
+export function runScheduledMorning(fixedNow?: Date): Promise<void> {
+  if (shared.nexusMorningTimerCheck) return shared.nexusMorningTimerCheck;
+
+  const previous = shared.nexusMorningTimerStatus?.state;
+  const timestamp = () => (fixedNow ?? new Date()).toISOString();
+  shared.nexusMorningTimerStatus = { state: "running", at: timestamp() };
+  const work = buildMorning(fixedNow).then(
+    (brief) => {
+      shared.nexusMorningTimerStatus = {
+        state: brief ? "saved" : "idle",
+        at: timestamp(),
+      };
+    },
+    () => {
+      shared.nexusMorningTimerStatus = { state: "failed", at: timestamp() };
+      if (previous !== "failed")
+        console.warn(
+          "Nexus morning brief unavailable; inspect settings and private storage.",
+        );
+    },
+  );
+  shared.nexusMorningTimerCheck = work;
+  void work
+    .finally(() => {
+      delete shared.nexusMorningTimerCheck;
+    })
+    .catch(() => {});
   return work;
 }
