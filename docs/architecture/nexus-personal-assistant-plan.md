@@ -645,3 +645,5 @@ DNS diagnosis continuity: unavailable observations now project bounded refusal/t
 Daily reliability continuation: morning briefs now retain immutable exact-date/timezone snapshots with create-only publication, current-day reads, legacy adoption and timezone round-trip recovery. Existing scheduling/delivery authority is unchanged; this is not distributed scheduling or exactly-once device delivery. See `../morning-brief.md`.
 
 Daily reliability review: the Daily brief tab now opens an exact saved date/timezone through a controller-only read route, without generation, Calendar refresh or speech/acknowledgement changes. Historical private text is labelled and selector edits clear stale results. See `../morning-brief.md`.
+
+Saved morning history discovery: an explicit controller read now lists up to 50 validated dates for one timezone, separately from opening exact saved text. Bounded scans preserve invalid data and report unavailable records without returning private text/sources, generating or pruning briefs. See `../morning-brief.md`; indexed large-history and native Windows acceptance remain open.

@@ -1,4 +1,6 @@
 "use client";
+import { morningBriefSelection } from "@/lib/morning-brief-selection";
+import type { MorningSnapshotEntry } from "@/lib/server/morning-brief-snapshot";
 import { isBriefTime } from "@/lib/daily-brief";
 import { useEffect, useRef, useState } from "react";
 import type { MorningBrief } from "@/lib/server/morning-brief";
@@ -15,8 +17,11 @@ export default function SavedMorningBrief({
     [dismissedAt, setDismissedAt] = useState<string | null>(null),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
+  const [savedDates, setSavedDates] = useState<MorningSnapshotEntry[] | null>(null);
+  const [catalogNotice, setCatalogNotice] = useState("");
   const pending = useRef<AbortController | null>(null);
-  function clear() {
+  function clear(clearDates = true) {
+    if (clearDates) { setSavedDates(null); setCatalogNotice(""); }
     pending.current?.abort();
     pending.current = null;
     setBrief(null);
@@ -44,6 +49,31 @@ export default function SavedMorningBrief({
     if (disabled) clear();
   }, [disabled]);
   useEffect(() => () => pending.current?.abort(), []);
+  async function listDates() {
+    if (disabled || busy) return;
+    clear();
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    const selectedZone = zone;
+    try {
+      const res = await fetch("/api/sync/brief/morning/history?" + new URLSearchParams({timezone: selectedZone}), {signal: controller.signal});
+      const result = await res.json();
+      if (controller.signal.aborted) return;
+      if (!res.ok) throw Error(result.error || "Saved dates unavailable.");
+      if (result.version !== 1 || result.timezone !== selectedZone || !Array.isArray(result.items) || result.items.length > 50 || !Number.isInteger(result.unavailableRecords) || result.unavailableRecords < 0 || result.unavailableRecords > 128 || typeof result.moreSavedDates !== "boolean") throw Error("The saved dates response is unsupported.");
+      const seen = new Set<string>();
+      const entries = result.items.map((item: MorningSnapshotEntry) => {
+        morningBriefSelection(item.date, item.timezone);
+        if (item.timezone !== selectedZone || seen.has(item.date) || typeof item.generatedAt !== "string" || item.generatedAt.length > 40 || !Number.isFinite(Date.parse(item.generatedAt)) || typeof item.late !== "boolean" || (item.targetTime !== undefined && !isBriefTime(item.targetTime))) throw Error("The saved dates response is unsupported.");
+        seen.add(item.date);
+        return {date:item.date, timezone:item.timezone, generatedAt:item.generatedAt, late:item.late, ...(item.targetTime !== undefined && {targetTime:item.targetTime})};
+      });
+      setSavedDates(entries);
+      setCatalogNotice([result.unavailableRecords ? "Some retained records could not be listed; existing files were preserved." : "", result.moreSavedDates ? "Showing the newest 50 dates. Older known dates can still be opened directly." : ""].filter(Boolean).join(" "));
+    } catch (error) { if (!controller.signal.aborted) setMessage((error as Error).message); }
+    finally { if (!controller.signal.aborted) setBusy(false); }
+  }
   async function read() {
     if (disabled || busy) return;
     const controller = new AbortController();
@@ -118,7 +148,7 @@ export default function SavedMorningBrief({
             value={date}
             disabled={disabled}
             onChange={(event) => {
-              clear();
+              clear(false);
               setDate(event.target.value);
             }}
             required
@@ -142,11 +172,25 @@ export default function SavedMorningBrief({
           <button disabled={disabled || busy || !date || !zone}>
             {busy ? "Reading saved brief…" : "Open saved morning brief"}
           </button>
-          <button type="button" onClick={clear}>
+          <button type="button" disabled={disabled || busy || !zone} onClick={() => void listDates()}>
+            List saved morning brief dates
+          </button>
+          <button type="button" onClick={() => clear()}>
             Clear saved brief view
           </button>
         </div>
       </form>
+      {savedDates && (
+        <section aria-label="Available saved morning brief dates">
+          <h4>Saved dates · {zone}</h4>
+          <p>Choose a date, then open the saved brief. Listing does not read aloud or generate a brief.</p>
+          {savedDates.length === 0 && <p>No saved dates were found for this timezone.</p>}
+          <div className="nexus-actions">
+            {savedDates.map(item => <button type="button" key={item.date} disabled={disabled || busy} onClick={() => { clear(false); setDate(item.date); }}>Use saved date {item.date}</button>)}
+          </div>
+          {catalogNotice && <p role="status">{catalogNotice}</p>}
+        </section>
+      )}
       {message && <p role="status">{message}</p>}
       {brief && (
         <section aria-label="Saved morning brief snapshot">

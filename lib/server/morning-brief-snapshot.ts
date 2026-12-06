@@ -127,6 +127,42 @@ export async function readMorningRecord<T>(
     await handle?.close().catch(() => {});
   }
 }
+export type MorningSnapshotEntry = Pick<MorningBrief, "date" | "timezone" | "generatedAt" | "late" | "targetTime">;
+export async function listMorningSnapshots(timezone: string) {
+  morningBriefSelection("2000-01-01", timezone);
+  const parent = directory();
+  let dir;
+  const files: string[] = [];
+  try {
+    const stat = await fs.lstat(/* turbopackIgnore: true */ parent);
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw Error();
+    dir = await fs.opendir(/* turbopackIgnore: true */ parent);
+    let inspected = 0;
+    for await (const entry of dir) {
+      if (++inspected > 1024) throw Error("Directory limit");
+      if (/^[a-f0-9]{64}\.json$/.test(entry.name)) {
+        files.push(entry.name);
+        if (files.length > 128) throw Error("Snapshot limit");
+      }
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+      throw new SyncError(503, "Saved dates cannot be listed within the directory limits. Existing snapshots were preserved; open a known date directly.");
+  }
+  const items: MorningSnapshotEntry[] = [];
+  let unavailableRecords = 0;
+  for (const name of files) {
+    try {
+      const value = await readSavedMorningFile(path.join(parent, name), parent);
+      if (!value || path.basename(filename(value.date, value.timezone)) !== name) throw Error();
+      if (value.timezone === timezone)
+        items.push({ date: value.date, timezone, generatedAt: value.generatedAt, late: value.late, ...(value.targetTime !== undefined && { targetTime: value.targetTime }) });
+    } catch { unavailableRecords++; }
+  }
+  items.sort((a, b) => b.date.localeCompare(a.date));
+  return { version: 1 as const, timezone, items: items.slice(0, 50), moreSavedDates: items.length > 50, unavailableRecords };
+}
+
 export async function publishMorningSnapshot(
   value: MorningBrief,
 ): Promise<MorningBrief> {
