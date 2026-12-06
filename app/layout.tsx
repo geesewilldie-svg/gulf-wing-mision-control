@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./nexus-spacing.css";
+import "./nexus-theme.css";
 import { WorkspaceProvider } from "@/components/workspace-provider";
 import NexusAssistant from "@/components/nexus-assistant";
-export const viewport: Viewport = { themeColor: "#07111c" };
+export const viewport: Viewport = { themeColor: "#050a1d" };
 export const metadata: Metadata = {
-  icons: { icon: "/favicon.svg" },
+  icons: { icon: "/icons/nexus-48.png", apple: "/icons/nexus-192.png?v=orbit" },
   title: "Gulf Wing | Mission Control",
   description:
     "Personal assistant workspace with local voice, private knowledge, business operations and optional connected services.",

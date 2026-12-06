@@ -23,7 +23,7 @@
 .nexus-redesign .nexus-tabs button[aria-pressed="true"],
 .nexus-redesign .nexus-tabs button[aria-pressed="true"]:hover {
   background: var(--cyan);
-  color: #061421;
+  color: var(--on-accent);
 }
 .nexus-app-frame .nexus-card {
   min-width: 0;
@@ -281,7 +281,7 @@
   max-height: 60vh;
   aspect-ratio: 16 / 9;
   object-fit: contain;
-  background: #02080d;
+  background: var(--bg);
   border-radius: var(--nexus-space-3, 12px);
 }
 .nexus-app-frame .nexus-capture-video[hidden] {

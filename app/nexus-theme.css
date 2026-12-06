@@ -1,0 +1,191 @@
+/* Mission Control identity shared by the dashboard, workspace and device views. */
+::selection {
+  background: var(--cyan);
+  color: var(--on-accent);
+}
+
+:root {
+  accent-color: var(--cyan);
+}
+
+:is(.sidebar, .topbar) {
+  background: linear-gradient(145deg, var(--panel), var(--bg));
+}
+
+.brand-mark {
+  flex: 0 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 0 12px #1685fa2b;
+}
+
+.nexus-brand-banner {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 480px;
+  justify-self: end;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 0 28px #1685fa22;
+}
+
+.page-heading.nexus-branded-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
+  grid-template-areas:
+    "intro artwork"
+    "action artwork";
+  gap: 16px 24px;
+  align-items: start;
+}
+
+.nexus-branded-heading > div { grid-area: intro; align-self: end; }
+.nexus-branded-heading > button { grid-area: action; justify-self: start; }
+.nexus-branded-heading > .nexus-brand-banner { grid-area: artwork; }
+
+:is(.page-heading, .nexus-heading, .display-title) h1,
+.nexus-phone-setup h1 {
+  color: var(--text);
+  font-weight: 650;
+}
+
+@supports (background-clip: text) {
+  :is(.page-heading, .nexus-heading, .display-title) h1,
+  .nexus-phone-setup h1 {
+    background: var(--metal);
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.nexus-redesign .nexus-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
+  align-content: start;
+  align-items: start;
+  column-gap: var(--nexus-space-6);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: var(--nexus-space-6);
+}
+
+.nexus-redesign .nexus-heading > :not(.nexus-brand-banner) {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.nexus-heading > .nexus-brand-banner {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+}
+
+.nexus-redesign .nexus-card,
+.nexus-assistant-drawer.nexus-card,
+.memory-file-dialog {
+  background: var(--panel-fill);
+  box-shadow: inset 0 1px #8cecff19, 0 12px 36px #01040d55;
+}
+
+.nexus-assistant-drawer.nexus-card,
+.memory-file-dialog {
+  box-shadow: inset 0 1px #8cecff30, 0 20px 70px #01040dc9;
+}
+
+.nexus-redesign .nexus-tabs button[aria-pressed="true"],
+.nexus-redesign .nexus-tabs button[aria-pressed="true"]:hover,
+.nexus-assistant-launcher:not(.is-listening) {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--cyan);
+  box-shadow: 0 0 16px #1685fa42;
+}
+
+.nexus-assistant-launcher:not(.is-listening):hover {
+  filter: brightness(1.08);
+}
+
+:is(.presentation, .screenpad-console) {
+  background: var(--orbit-sky);
+  color: var(--text);
+}
+
+.nexus-phone-setup {
+  max-width: 800px;
+  margin-inline: auto;
+  padding: var(--nexus-space-8) var(--nexus-space-6) 120px;
+}
+
+.nexus-phone-setup .panel {
+  padding: var(--nexus-space-6);
+  margin-top: var(--nexus-space-6);
+}
+
+.nexus-phone-setup h2 {
+  color: var(--text);
+  font-size: 19px;
+  margin-bottom: var(--nexus-space-3);
+}
+
+.nexus-phone-setup p {
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.nexus-phone-setup p + p {
+  margin-top: var(--nexus-space-3);
+}
+
+:is(.nexus-phone-setup, .estimate-print) a {
+  color: var(--cyan-light);
+  text-decoration: underline;
+  text-underline-offset: .22em;
+}
+
+@media screen {
+  .estimate-print article {
+    background: var(--panel-fill);
+    color: var(--text);
+  }
+}
+
+@media (max-width: 700px) {
+  .page-heading.nexus-branded-heading {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "intro action"
+      "artwork artwork";
+    gap: var(--nexus-space-4);
+  }
+
+  .nexus-branded-heading > .nexus-brand-banner,
+  .nexus-heading > .nexus-brand-banner {
+    max-width: none;
+    justify-self: center;
+  }
+
+  .nexus-redesign .nexus-heading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .nexus-heading > .nexus-brand-banner {
+    grid-column: 1;
+    grid-row: auto;
+    margin-top: var(--nexus-space-4);
+  }
+
+  .nexus-phone-setup {
+    padding-inline: var(--nexus-space-4);
+  }
+}
+
+@media (forced-colors: active) {
+  :is(.page-heading, .nexus-heading, .display-title) h1,
+  .nexus-phone-setup h1 {
+    background: none;
+    color: CanvasText;
+  }
+
+  .nexus-redesign .nexus-tabs button[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+}

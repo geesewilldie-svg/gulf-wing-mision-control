@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Image from "next/image";
 import { useEffect, useRef, useState, type SetStateAction } from "react";
 import {
   Activity,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import { agents, orbitAgents, costs, Task, ventures } from "@/lib/demo";
 import NexusAgentActivity from "./nexus-agent-activity";
+import NexusBrandBanner from "./nexus-brand-banner";
 import VentureWorkspace from "./venture-workspace";
 import WorkspacePanel from "./workspace-panel";
 import HolographicCore from "./holographic-core";
@@ -166,7 +168,14 @@ export default function Dashboard() {
     <div className="app-shell">
       <aside className={`sidebar ${menu ? "mobile-open" : ""}`}>
         <a className="brand" href="#main">
-          <span className="brand-mark">W</span>
+          <Image
+            className="brand-mark"
+            src="/icons/nexus-48.png"
+            width={38}
+            height={38}
+            alt=""
+            unoptimized
+          />
           <span>
             GULF WING<small>MISSION CONTROL</small>
           </span>
@@ -249,7 +258,7 @@ export default function Dashboard() {
           </div>
         </header>
         <main id="main">
-          <div className="page-heading">
+          <div className="page-heading nexus-branded-heading">
             <div>
               <div className="eyebrow">
                 <span /> GULF WING OPERATING SYSTEM{" "}
@@ -269,6 +278,7 @@ export default function Dashboard() {
             >
               <Plus size={16} /> New mission
             </button>
+            <NexusBrandBanner />
           </div>
           <SyncControls />
           <ScreenControls />

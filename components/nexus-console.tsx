@@ -11,6 +11,7 @@ import { connections } from "@/lib/nexus";
 import { useWorkspace } from "@/hooks/use-workspace";
 import { toolInventory } from "@/lib/tool-inventory";
 import NexusAgentActivity from "./nexus-agent-activity";
+import NexusBrandBanner from "./nexus-brand-banner";
 import type { ProviderStatus } from "@/lib/agent-router";
 import NexusBusiness from "./nexus-business";
 import GulfWingInbox from "./gulf-wing-inbox";
@@ -71,6 +72,7 @@ export default function NexusConsole() {
           Nexus<span>.</span>
         </h1>
         <p>One assistant. Your day, your work, your knowledge.</p>
+        <NexusBrandBanner />
       </header>
       <nav className="nexus-tabs" aria-label="Nexus sections">
         {[

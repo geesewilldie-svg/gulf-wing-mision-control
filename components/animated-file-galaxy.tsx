@@ -13,7 +13,7 @@ export type GalaxyFile = {
   noteLinks?: { links: { id: string }[] } | null;
 };
 const TAU = Math.PI * 2,
-  colors = ["#77dfff", "#c7a4ff", "#ffb3e1", "#e5d4ff"];
+  colors = ["#77dfff", "#64aefe", "#b4d4ff", "#edf3fc"];
 // Preserve the original three-arm geometry; lighting follows the owner reference.
 const stars = Array.from({ length: 1050 }, (_, i) => {
   const u = (i + 0.5) / 1050,
@@ -121,10 +121,10 @@ export default function AnimatedFileGalaxy({
           Math.min(width * 0.29, height * 0.34) * zoom * focusZoom.current;
       ctx.clearRect(0, 0, width, height);
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, scale * 1.3);
-      glow.addColorStop(0, "#eadcff66");
-      glow.addColorStop(0.13, "#b382e83c");
-      glow.addColorStop(0.5, "#5e36991c");
-      glow.addColorStop(1, "#110d2900");
+      glow.addColorStop(0, "#d6efff66");
+      glow.addColorStop(0.13, "#5bb7ff3c");
+      glow.addColorStop(0.5, "#1685fa1c");
+      glow.addColorStop(1, "#050a1d00");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
       const yaw = rotation.current.y + time.current * 0.13,

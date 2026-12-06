@@ -2,6 +2,10 @@
 
 Owner requirement: tabs, boxes, fields and actions must remain consistently spaced and usable throughout the architecture, including future phases.
 
+The owner’s Nexus Mission Control references establish a midnight-navy, metallic-silver and electric-cyan/blue identity across the dashboard, workspace, assistant, visualizations, displays and phone views. Use the shared palette in `app/globals.css` and the shell treatments in `app/nexus-theme.css`. Use silver for headings, bright cyan for focus and active controls, and restrained orbital accents around headers and visualizations. Keep semantic status colors, provider markers and file categories distinguishable. Printed estimates use an ink-friendly treatment.
+
+The dashboard and Nexus workspace headers display the approved wide Mission Control artwork. The dashboard mark, browser icon and home-screen icons use the approved square silver N. The web assets are resized or compressed from the owner’s original files.
+
 `app/nexus-spacing.css`, imported after the existing global theme, owns the shared spacing scale inside `.nexus-app-frame`: 4, 8, 12, 16, 24 and 32 CSS pixels. Reuse these variables instead of adding screen-specific spacing overrides.
 
 - Primary navigation uses three equal columns on desktop and two on phones, with 12/8px gaps, 12px inset and at least 48px targets.
