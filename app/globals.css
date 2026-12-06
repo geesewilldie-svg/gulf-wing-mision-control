@@ -3208,12 +3208,46 @@ body {
 
 /* Nexus personal assistant shell. Presentation displays keep their own styling. */
 .nexus-app-frame { min-height: 100dvh; }
+.nexus-app-frame:has(> :is(.app-shell, .nexus-redesign)) {
+  --bg: #081322;
+  --panel: #0b1829;
+  --line: #223d59;
+  --muted: #a2b5c9;
+  --cyan: #00bfff;
+  --nexus-titanium: #c0cad5;
+  --nexus-night: #030914;
+  background:
+    radial-gradient(ellipse 58% 180px at 76% 165px, #0074ed30, transparent),
+    radial-gradient(ellipse 94% 230px at 73% 402px,
+      transparent 94%, #0089fa25 98%, #00bfff45 99%, #0089fa25 100%, transparent 104%)
+      top / 100% 460px no-repeat,
+    linear-gradient(180deg, var(--nexus-night), var(--bg) 440px, var(--nexus-night) 1050px);
+}
+.nexus-app-frame > .app-shell :is(.sidebar, .topbar) {
+  background: linear-gradient(145deg, var(--bg), var(--nexus-night));
+}
+.nexus-app-frame > .app-shell .neural-deck {
+  background: radial-gradient(ellipse at 35% 45%, #082e55, var(--nexus-night) 72%);
+}
+.nexus-app-frame :is(.page-heading, .nexus-heading) h1 {
+  color: var(--nexus-titanium);
+}
+.nexus-app-frame :is(.page-heading, .nexus-heading) h1 > span {
+  text-shadow: 0 0 18px #00bfff66;
+}
+.nexus-app-frame > .app-shell .page-heading .primary-button {
+  background: linear-gradient(120deg, #a5edff, var(--cyan));
+  border-color: var(--cyan);
+  box-shadow: 0 0 18px #00bfff33;
+}
+.nexus-app-frame > .app-shell .page-heading .primary-button:hover {
+  background: #a5edff;
+}
 .nexus-redesign {
   --nexus-line: var(--line);
   color: #e5edf8;
   max-width: 1450px;
   padding: 36px 40px 110px;
-  background: radial-gradient(ellipse at 90% 0, #102d48 0, transparent 50%), var(--bg);
   min-height: 100dvh;
 }
 .nexus-redesign .nexus-heading { padding: 0 0 22px; }
