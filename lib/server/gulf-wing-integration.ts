@@ -319,9 +319,11 @@ export function createGulfWingReceiver({
 export function readGulfWingInbox({
   env = process.env,
   dataDir,
-}: Options = {}) {
+  eventId,
+}: Options & { eventId?: string } = {}) {
   const config = settings(env);
   if (!config) fail(503, "Gulf Wing integration is not configured");
+  if (eventId !== undefined && !safeId(eventId)) fail(400, "Invalid event ID");
   const filename = path.join(
     dataDir || env.GW_SYNC_DATA_DIR || path.join(process.cwd(), ".gulf-wing"),
     INBOX_FILENAME,
@@ -329,17 +331,22 @@ export function readGulfWingInbox({
   if (!existsSync(filename)) return [];
   const db = new DatabaseSync(filename, { readOnly: true });
   try {
-    return db
-      .prepare(
+    const rows = eventId === undefined
+      ? db.prepare(
         "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
-      )
-      .all(config.companyId)
-      .map((row) =>
-        projectGulfWingInboxEvent(
-          { ...JSON.parse(row.payload as string), receivedAt: row.received_at },
-          config.companyId,
-        ),
+      ).all(config.companyId)
+      : db.prepare(
+        "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? AND event_id=?",
+      ).all(config.companyId, eventId);
+    return rows.map((row) => {
+      const entry = projectGulfWingInboxEvent(
+        { ...JSON.parse(row.payload as string), receivedAt: row.received_at },
+        config.companyId,
       );
+      if (eventId !== undefined && entry.eventId !== eventId)
+        fail(503, "Inbox data is unavailable");
+      return entry;
+    });
   } finally {
     db.close();
   }

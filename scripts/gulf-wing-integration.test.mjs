@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHmac, timingSafeEqual} from 'node:crypto';
 import {mkdtempSync,rmSync,existsSync} from 'node:fs';
 import os from 'node:os';
+import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {createGulfWingReceiver,readGulfWingInbox} from '../lib/server/gulf-wing-integration.ts';
 const NOW=Date.parse('2026-11-14T15:00:00.000Z');
@@ -53,4 +54,28 @@ test('out-of-order events stay immutable and configured company inspection is is
  await receiver.handle(request(event),'events');await receiver.handle(request({...event,eventId:'evt_older',eventType:'job.assigned',occurredAt:'2026-11-13T10:00:00.000Z'}),'events');
  const inbox=readGulfWingInbox({env,dataDir});assert.equal(inbox.length,2);assert.ok(inbox.some(item=>item.eventType==='job.approved'));assert.ok(inbox.some(item=>item.eventType==='job.assigned'));
  assert.deepEqual(readGulfWingInbox({env:{...env,GULF_WING_COMPANY_ID:'another'},dataDir}),[]);
+}));
+
+test('local operator can reconcile an exact older receipt without changing public reads',async()=>fixture(async({receiver,dataDir})=>{
+ const original={...event,eventId:'evt_earlier'};
+ assert.equal((await receiver.handle(request(original),'events')).status,200);
+ const later=createGulfWingReceiver({env,now:()=>NOW+1000,dataDir});
+ for(let i=0;i<200;i++){
+  assert.equal((await later.handle(request({...event,eventId:'evt_recent_'+i}),'events')).status,200);
+ }
+ const args=['scripts/gulf-wing-inbox.mjs'];
+ const cli=(extra=[],companyId=env.GULF_WING_COMPANY_ID)=>spawnSync(process.execPath,[...args,...extra],{
+  encoding:'utf8',env:{...env,GW_SYNC_DATA_DIR:dataDir,GULF_WING_COMPANY_ID:companyId}
+ });
+ const recent=JSON.parse(cli().stdout);
+ assert.equal(recent.length,200);
+ assert.ok(recent.every(item=>item.eventId!==original.eventId));
+ const matched=cli(['--event-id',original.eventId]);
+ assert.equal(matched.status,0);
+ assert.deepEqual(JSON.parse(matched.stdout),[{...original,receivedAt:new Date(NOW).toISOString()}]);
+ assert.deepEqual(JSON.parse(cli(['--event-id','evt_absent']).stdout),[]);
+ assert.deepEqual(JSON.parse(cli(['--event-id',original.eventId],'another').stdout),[]);
+ assert.equal(cli(['--event-id','../invalid']).status,2);
+ assert.equal(cli(['--event-id']).status,2);
+ assert.throws(()=>readGulfWingInbox({env,dataDir,eventId:'../invalid'}),{status:400});
 }));

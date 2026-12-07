@@ -37,7 +37,15 @@ From this repository, with the Nexus host's normal environment loaded, run:
 node scripts/gulf-wing-inbox.mjs
 ```
 
-The local operator command prints the latest 200 accepted events for the configured company, with receipt times. There is no unauthenticated inbox read endpoint. This is a read command for a trusted local operator, not a mobile/customer API. It does not export or print the integration key.
+The local operator command prints the latest 200 accepted events for the configured company, with receipt times. To verify an older receipt when the sender has its exact event ID, run:
+
+```sh
+node scripts/gulf-wing-inbox.mjs --event-id evt_example
+```
+
+This returns a JSON array containing the matching receipt or `[]`. It searches the configured company's local database only, not another host or the sender's queue. No match means this database has no matching receipt; it does not establish that another host never received it.
+
+There is no unauthenticated inbox read endpoint. This is a read command for a trusted local operator, not a mobile/customer API. It does not export or print the integration key.
 
 Never rotate the company ID/key while an ambiguous sender request is unresolved. Coordinate sender and receiver changes and retain source event IDs. A changed company ID selects an isolated inbox namespace. Keep clocks synchronized. After host/database restoration, reconcile accepted event IDs with the sender's durable queue before continuing; duplicates remain safe. Revoke the integration by removing its key from both hosts. Disabling this receiver does not disable Controller sync, and Controller credentials cannot bypass receiver authentication.
 
