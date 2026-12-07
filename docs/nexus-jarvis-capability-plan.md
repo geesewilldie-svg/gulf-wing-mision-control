@@ -82,3 +82,24 @@ The owner chose calls through the phone’s normal dialer. A dedicated number sh
 The carrier adapter needs an approved number, a reachable HTTPS callback, and a secure bidirectional audio relay. Keep carrier credentials in service configuration. Validate callbacks, bind the audio stream to the call, and keep the Controller and its pairing separate. Handle busy, no-answer, hangup, duplicate events, and a stopped laptop. Call recording is off by default. Activate the carrier only after the owner approves any number and usage charges.
 
 The local audio adapter converts the existing voice worker’s mono PCM reply to telephone G.711 mu-law audio and converts telephone audio to 16 kHz mono PCM for local transcription. Run `node --test scripts/phone-audio.test.mjs` for format and bounds checks. With the local speech worker running, `node scripts/check-phone-audio.mjs` rehearses both directions with synthetic phrases over loopback. Carrier call control, streaming, and live acceptance are still required.
+
+### Twilio trial gateway
+
+The dedicated gateway now supports Twilio's signed inbound and outbound-answer callbacks, PIN entry and bidirectional Media Streams. The phone conversation uses the laptop’s local speech worker and selected local Ollama model. It keeps up to eight recent turns in memory for the duration of the call and offers no workspace tools, private records or task changes. The first version speaks one turn at a time.
+
+The gateway stays disabled unless `NEXUS_PHONE_ENABLED=1` and all values below are supplied through private service configuration. Keep all values out of Git and chat.
+
+| Setting | Purpose |
+| --- | --- |
+| `NEXUS_PHONE_PUBLIC_ORIGIN` | Exact approved HTTPS origin serving the dedicated phone callback service |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | Account identity, call creation, and signature verification |
+| `NEXUS_PHONE_NUMBER`, `NEXUS_PHONE_OWNER_NUMBER` | Twilio number and the one verified owner number, both in E.164 format |
+| `NEXUS_PHONE_PIN_VERIFIER` | A hex-encoded 16-byte random salt and 32-byte scrypt result, separated by a colon. The result uses an eight-digit PIN, the decoded salt bytes, and Node’s default scrypt parameters |
+| `NEXUS_PHONE_OPERATOR_KEY` | Separate random 32-byte key encoded as 64 hex characters for the local dial command |
+| `NEXUS_PHONE_LOCAL_MODEL` | An installed Ollama model for the isolated phone conversation |
+
+Start the configured laptop gateway with `node scripts/nexus-twilio.mjs`. Approved HTTPS ingress should forward the dedicated service on loopback port 8770 and support WebSocket upgrades at `/voice/media/`. Configure the Twilio number’s **A call comes in** webhook as **POST** to the public origin followed by `/voice/incoming`. Preserve the original request path and query. Keep port 8771 for the local dial command only. No Controller, Ollama, or speech-worker endpoint belongs on public ingress.
+
+After verifying the owner's number and confirming the account can cover a test call without charge, run `node scripts/nexus-twilio.mjs --dial-owner` on the laptop through the same private service configuration. Both directions request the separate phone PIN before connecting audio. Leave browser and carrier call recording disabled. Twilio still processes call signaling and audio to deliver a call. Review its data handling and use this trial with synthetic conversation content until live acceptance is complete.
+
+Run `node --test scripts/nexus-twilio.test.mjs scripts/phone-audio.test.mjs` to verify the gateway with synthetic carrier requests. Live acceptance requires an outbound call, an authenticated return call, intelligible speech in both directions, clean hangup, and a current Twilio cost check. The local gate creates no carrier account, buys no number, and places no calls.
