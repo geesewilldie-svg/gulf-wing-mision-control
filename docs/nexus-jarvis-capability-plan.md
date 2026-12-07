@@ -98,8 +98,24 @@ The gateway stays disabled unless `NEXUS_PHONE_ENABLED=1` and all values below a
 | `NEXUS_PHONE_OPERATOR_KEY` | Separate random 32-byte key encoded as 64 hex characters for the local dial command |
 | `NEXUS_PHONE_LOCAL_MODEL` | An installed Ollama model for the isolated phone conversation |
 
-Start the configured laptop gateway with `node scripts/nexus-twilio.mjs`. Approved HTTPS ingress should forward the dedicated service on loopback port 8770 and support WebSocket upgrades at `/voice/media/`. Configure the Twilio number’s **A call comes in** webhook as **POST** to the public origin followed by `/voice/incoming`. Preserve the original request path and query. Keep port 8771 for the local dial command only. No Controller, Ollama, or speech-worker endpoint belongs on public ingress.
+Start the configured laptop gateway with `node scripts/nexus-twilio.mjs`. Approved HTTPS ingress should forward the dedicated service on loopback port 8770 and support WebSocket upgrades at `/voice/media/`. For a configurable Voice number, set its **A call comes in** webhook as **POST** to the public origin followed by `/voice/incoming`. Preserve the original request path and query. Keep port 8771 for the local dial command only. No Controller, Ollama, or speech-worker endpoint belongs on public ingress.
 
-After verifying the owner's number and confirming the account can cover a test call without charge, run `node scripts/nexus-twilio.mjs --dial-owner` on the laptop through the same private service configuration. Both directions request the separate phone PIN before connecting audio. Leave browser and carrier call recording disabled. Twilio still processes call signaling and audio to deliver a call. Review its data handling and use this trial with synthetic conversation content until live acceptance is complete.
+On an approved account that supports custom outbound calls, after verifying the owner's number and confirming test-call costs, run `node scripts/nexus-twilio.mjs --dial-owner` on the laptop through the same private service configuration. Both directions request the separate phone PIN before connecting audio. Leave browser and carrier call recording disabled. Twilio still processes call signaling and audio to deliver a call. Review its data handling and use this trial with synthetic conversation content until live acceptance is complete.
 
 Run `node --test scripts/nexus-twilio.test.mjs scripts/phone-audio.test.mjs` to verify the gateway with synthetic carrier requests. Live acceptance requires an outbound call, an authenticated return call, intelligible speech in both directions, clean hangup, and a current Twilio cost check. The local gate creates no carrier account, buys no number, and places no calls.
+
+### Trial mode and communications rollout
+
+For the current free trial, set `NEXUS_PHONE_MODE=twilio-trial` in private service configuration. Twilio’s trial strips the `<Stream>` verb. For incoming calls, the trial mode uses the supported `<Gather>` and `<Say>` verbs for one conversational turn at a time. It calls the local Ollama model after the same owner-number and PIN checks. Twilio transcribes the audio and speaks the answers with its trial voice. Replies have a short local deadline to stay inside Twilio’s five-second TwiML fetch limit. Twilio restricts outbound trial calls to its sample instructions, so the trial gateway disables Nexus-initiated dialing. Live incoming acceptance depends on confirming the account can route its trial number to the custom callback. Keep the `media-stream` mode for an account that supports the gateway’s WebSocket flow and the local Isabella voice. [Twilio Voice trial and blocked verbs](https://www.twilio.com/docs/usage/trials/try-out-voice#blocked-verbs)
+
+The owner also selected the other four products visible in the Console. Keep the first acceptance recipient/device under the owner’s control for every channel.
+
+| Capability | First trial check | Nexus setup still needed |
+| --- | --- | --- |
+| Voice | Verify a trial inbound Nexus conversation and separately verify the carrier using its outbound sample call | Dedicated HTTPS callback, carrier configuration, and approved custom outbound calling |
+| SMS | Send an approved template to the verified cell | Owner review, delivery state, and inbound handling where supported |
+| WhatsApp | Join the WhatsApp Sandbox from the owner’s phone and send a supported template | Signed inbound routing and separate sender approval for production |
+| Email | Send a trial template to the eligible mailbox | Draft/review, reply handling, and a verified sender or domain for unrestricted delivery |
+| Video | Join the same private room from laptop and phone | Short-lived participant access and a Nexus call view |
+
+Trial allowances and restrictions are product-specific. Confirm the amounts and supported operations in the connected account before any tests. Keep paid activation, public contact lists, recording, and mass sending outside the owner trial. [Twilio trial capabilities](https://www.twilio.com/docs/usage/trials)

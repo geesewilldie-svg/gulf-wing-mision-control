@@ -12,7 +12,7 @@ export function createPhoneGateway(config, {
   providerFetch = fetch,
   voice = localPhoneVoice(config.model),
 } = {}) {
-  const control = createTwilioCallControl(config, { fetcher: providerFetch });
+  const control = createTwilioCallControl(config, { fetcher: providerFetch, trialAnswer: voice.answer });
   const callbacks = createServer(async (req, res) => {
     try {
       if (req.method !== "POST") return reject(res, 405);
@@ -80,6 +80,8 @@ async function main(args) {
   }
   if (args.length !== 1 || args[0] !== "--dial-owner")
     throw Error("Use nexus-twilio.mjs or nexus-twilio.mjs --dial-owner.");
+  if (config.mode === "twilio-trial")
+    throw Error("This trial supports the Nexus conversation on incoming calls. Use Twilio's Console for a sample outgoing call.");
   const response = await fetch(`http://${localHost}:${operatorPort}/dial`, {
     method: "POST",
     headers: { Authorization: "Bearer " + config.operator },

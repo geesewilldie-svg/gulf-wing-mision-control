@@ -7,7 +7,8 @@ const nonceText = /^[a-f0-9]{48}$/;
 const limit = 8_192;
 const pinWindow = 120_000;
 const ttl = 300_000;
-const escapeXml = (text) => text.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
+const escapeXml = (text) => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
+  .replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 const text = (code, body) => new Response(body, { status: code, headers: { "Cache-Control": "no-store" } });
 const xml = (body) => new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${body}</Response>`, {
   headers: { "Content-Type": "text/xml; charset=utf-8", "Cache-Control": "no-store" },
@@ -37,6 +38,7 @@ export function readPhoneConfig(env) {
     pin: env.NEXUS_PHONE_PIN_VERIFIER,
     operator: env.NEXUS_PHONE_OPERATOR_KEY,
     model: env.NEXUS_PHONE_LOCAL_MODEL,
+    mode: env.NEXUS_PHONE_MODE || "media-stream",
   };
   if (!accountId.test(config.account || "") ||
       !/^[\da-f]{32}$/i.test(config.auth || "") ||
@@ -44,7 +46,8 @@ export function readPhoneConfig(env) {
       !phoneNumber.test(config.number || "") || config.owner === config.number ||
       !/^[\da-f]{32}:[\da-f]{64}$/i.test(config.pin || "") ||
       !/^[\da-f]{64}$/i.test(config.operator || "") ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}$/.test(config.model || ""))
+      !/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}$/.test(config.model || "") ||
+      !["media-stream", "twilio-trial"].includes(config.mode))
     throw Error("The dedicated phone service configuration is incomplete or invalid.");
   return config;
 }
@@ -56,7 +59,7 @@ function signature(auth, url, fields = new URLSearchParams()) {
   return createHmac("sha1", auth).update(url + values.map(([k, v]) => k + v).join("")).digest("base64");
 }
 
-export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.now } = {}) {
+export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.now, trialAnswer } = {}) {
   const calls = new Map();
   let outbound;
   let failedPins = [];
@@ -72,10 +75,35 @@ export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.
     return xml(`<Gather input="dtmf" numDigits="8" timeout="8" method="POST" action="${path}"><Say>This is Nexus. Enter your eight digit phone PIN.</Say></Gather><Hangup/>`);
   }
 
+  function trialPrompt(state, reply) {
+    state.turn = nonce();
+    const path = "/voice/turn?turn=" + state.turn;
+    return `<Gather input="speech" speechTimeout="auto" timeout="5" actionOnEmptyResult="true" method="POST" action="${path}"><Say>${escapeXml(reply)}</Say></Gather><Hangup/>`;
+  }
+
+  async function trialTurn(state, turn, speech) {
+    if (state.previous?.turn === turn)
+      return state.previous.speech === speech ? xml(await state.previous.body) : hangup();
+    if (!nonceText.test(turn || "") || turn !== state.turn) return hangup();
+    if (state.turns === 8) return hangup();
+    state.turns++;
+    state.turn = undefined;
+    const body = (async () => {
+      if (!speech) return trialPrompt(state, "I didn't hear that. Please try again.");
+      const messages = [...state.history.slice(-6), { role: "user", content: speech }];
+      const reply = await trialAnswer(messages, AbortSignal.timeout(3_500)).catch(() => "");
+      if (!reply) return trialPrompt(state, "I couldn't answer just now. Please try again.");
+      state.history = [...messages, { role: "assistant", content: reply }];
+      return trialPrompt(state, reply);
+    })();
+    state.previous = { turn, speech, body };
+    return xml(await body);
+  }
+
   async function webhook(request) {
     const url = new URL(request.url);
     const path = url.pathname + url.search;
-    if (!["/voice/incoming", "/voice/answer", "/voice/pin"].includes(url.pathname))
+    if (!["/voice/incoming", "/voice/answer", "/voice/pin", "/voice/turn"].includes(url.pathname))
       return text(404, "Not found");
     if (request.method !== "POST") return text(405, "Method not allowed");
     if (!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(request.headers.get("content-type") || ""))
@@ -93,6 +121,12 @@ export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.
     let state = calls.get(id);
     const incoming = fields.get("From") === config.owner && fields.get("To") === config.number;
     const outgoing = fields.get("From") === config.number && fields.get("To") === config.owner;
+    if (url.pathname === "/voice/turn") {
+      if (!state || state.phase !== "trial" || typeof trialAnswer !== "function" ||
+          (state.outgoing ? !outgoing : !incoming) || [...url.searchParams].length !== 1)
+        return hangup();
+      return trialTurn(state, url.searchParams.get("turn"), (fields.get("SpeechResult") || "").trim().slice(0, 1000));
+    }
     if (url.pathname === "/voice/pin") {
       if (url.search || !state || state.phase !== "pin" ||
           (state.outgoing ? !outgoing : !incoming) ||
@@ -106,9 +140,16 @@ export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.
         failedPins.push(clock());
         return state.attempts < 3 && failedPins.length < 12 ? challenge("/voice/pin") : hangup();
       }
+      state.expiry = clock() + ttl;
+      if (config.mode === "twilio-trial") {
+        if (typeof trialAnswer !== "function") return hangup();
+        state.phase = "trial";
+        state.history = [];
+        state.turns = 0;
+        return xml(trialPrompt(state, "This is Nexus using the trial phone voice. How can I help?"));
+      }
       state.phase = "stream";
       state.grant = nonce();
-      state.expiry = clock() + ttl;
       const media = escapeXml("wss://" + new URL(config.origin).host + "/voice/media/");
       return xml(`<Connect><Stream url="${media}"><Parameter name="grant" value="${state.grant}"/></Stream></Connect><Hangup/>`);
     }
@@ -129,6 +170,8 @@ export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.
   }
 
   async function dial() {
+    if (config.mode === "twilio-trial")
+      throw Error("Twilio trial outbound calls only accept Twilio's sample instructions.");
     prune();
     if (outbound) throw Error("An outbound call is pending. Wait before trying again.");
     outbound = { nonce: nonce(), expiry: clock() + pinWindow, sid: null };
@@ -156,7 +199,7 @@ export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.
   }
 
   function authenticatedUpgrade(url, signed) {
-    if (url !== "/voice/media/") return false;
+    if (config.mode === "twilio-trial" || url !== "/voice/media/") return false;
     const https = config.origin + url;
     return [https, https.replace(/^https:/, "wss:")].some(
       (publicUrl) => sameSecret(signed, signature(config.auth, publicUrl)),

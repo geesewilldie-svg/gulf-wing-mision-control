@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { createHmac, scryptSync } from "node:crypto";
 import { WebSocket } from "ws";
 import { createPhoneGateway } from "./nexus-twilio.mjs";
-import { readPhoneConfig } from "./twilio-call-control.mjs";
+import { createTwilioCallControl, readPhoneConfig } from "./twilio-call-control.mjs";
 
 const secret = "a".repeat(32);
 const account = "AC" + "b".repeat(32);
@@ -33,6 +33,42 @@ test("phone service refuses to start until explicitly configured", () => {
   assert.throws(() => readPhoneConfig({
     NEXUS_PHONE_ENABLED: "1", NEXUS_PHONE_PUBLIC_ORIGIN: "http://localhost",
   }), /HTTPS/);
+});
+
+test("trial calls use PIN-protected Gather and Say, with no streaming or repeated model turn", async () => {
+  let answers = 0;
+  const control = createTwilioCallControl({ ...config, mode: "twilio-trial" }, {
+    fetcher: async () => assert.fail("Trial mode must not send a custom outbound request"),
+    trialAnswer: async (messages) => {
+      answers++;
+      assert.equal(messages.at(-1).content, "Help & information");
+      return "I can help <safely> & briefly.";
+    },
+  });
+  const incoming = { AccountSid: account, CallSid: callA, From: owner, To: number };
+  const signed = async (path, fields) => {
+    const response = await control.webhook(new Request(publicOrigin + path, {
+      method: "POST", headers: { "x-twilio-signature": sign(publicOrigin + path, fields) },
+      body: new URLSearchParams(fields),
+    }));
+    return response.text();
+  };
+  const speech = { ...incoming, SpeechResult: "Help & information" };
+  await assert.rejects(control.dial(), /sample instructions/);
+  const forgedTurn = "/voice/turn?turn=" + "4".repeat(48);
+  assert.match(await signed(forgedTurn, speech), /<Hangup/);
+  assert.match(await signed("/voice/incoming", incoming), /input="dtmf"/);
+  assert.match(await signed(forgedTurn, speech), /<Hangup/);
+  const greeting = await signed("/voice/pin", { ...incoming, Digits: pin });
+  assert.match(greeting, /<Gather input="speech"/);
+  assert.doesNotMatch(greeting, /<Stream|<Connect/);
+  const action = greeting.match(/action="([^\"]+)"/)[1];
+  const [first, retry] = await Promise.all([signed(action, speech), signed(action, speech)]);
+  assert.match(first, /I can help &lt;safely&gt; &amp; briefly\./);
+  assert.equal(first, retry);
+  assert.equal(answers, 1);
+  assert.match(await signed(action, { ...speech, SpeechResult: "A different request" }), /<Hangup/);
+  assert.equal(control.authenticatedUpgrade("/voice/media/", sign(publicOrigin + "/voice/media/")), false);
 });
 
 test("simulated carrier supports owner-only outbound and authenticated callback audio", { timeout: 15_000 }, async (t) => {
