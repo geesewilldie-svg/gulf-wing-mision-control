@@ -35,13 +35,21 @@ function Read-Hidden([string]$Label) {
     }
 }
 
-Write-Host 'Nexus phone trial. Enter the details here on Julians. This setup starts a temporary callback for your Console test.'
+$Host.UI.RawUI.WindowTitle = 'Nexus Phone Trial Setup'
+Write-Host 'Nexus phone trial. This setup checks your Twilio Trial account and opens a temporary callback for your Console test.'
 try {
-    $env:TWILIO_ACCOUNT_SID = Read-Hidden 'Twilio Account SID'
-    $env:TWILIO_AUTH_TOKEN = Read-Hidden 'Twilio Auth Token'
-    $env:NEXUS_PHONE_NUMBER = Read-Hidden 'Twilio trial number in international format'
-    $env:NEXUS_PHONE_OWNER_NUMBER = Read-Hidden 'Your verified cell number in international format'
-    $env:NEXUS_PHONE_TRIAL_PIN = Read-Hidden 'Choose a new eight-digit phone PIN'
+    if (!$env:TWILIO_ACCOUNT_SID) { $env:TWILIO_ACCOUNT_SID = Read-Hidden 'Twilio Account SID' }
+    $env:TWILIO_AUTH_TOKEN = Read-Hidden 'Paste your Twilio Auth Token here'
+    $discovered = & node.exe (Join-Path $PSScriptRoot 'twilio-trial-numbers.mjs')
+    if ($LASTEXITCODE) { throw 'Twilio Trial account verification failed. Check the message above.' }
+    $numbers = $discovered | ConvertFrom-Json
+    $env:NEXUS_PHONE_NUMBER = $numbers.number
+    $env:NEXUS_PHONE_OWNER_NUMBER = $numbers.owner
+    if (!$env:NEXUS_PHONE_NUMBER) { $env:NEXUS_PHONE_NUMBER = Read-Hidden 'Twilio trial number in international format' }
+    if (!$env:NEXUS_PHONE_OWNER_NUMBER) { $env:NEXUS_PHONE_OWNER_NUMBER = Read-Hidden 'Your verified cell number in international format' }
+    $env:NEXUS_PHONE_TRIAL_PIN = & node.exe -e "process.stdout.write(String(require('node:crypto').randomInt(100000000)).padStart(8, '0'))"
+    if ($LASTEXITCODE -or $env:NEXUS_PHONE_TRIAL_PIN -notmatch '^\d{8}$') { throw 'Unable to generate the private call PIN.' }
+    Write-Host ('Your private call PIN is ' + $env:NEXUS_PHONE_TRIAL_PIN + '. Keep it in this window.')
     $env:NEXUS_PHONE_LOCAL_MODEL = $model.name
     & node.exe (Join-Path $PSScriptRoot 'start-nexus-twilio-trial.mjs') $exe
     if ($LASTEXITCODE) { throw 'The Nexus phone trial did not start. Check the message above.' }
