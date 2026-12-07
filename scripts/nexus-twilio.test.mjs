@@ -35,6 +35,21 @@ test("phone service refuses to start until explicitly configured", () => {
   }), /HTTPS/);
 });
 
+test("phone configuration errors identify the field without including its value", () => {
+  const env = {
+    NEXUS_PHONE_ENABLED: "1", NEXUS_PHONE_PUBLIC_ORIGIN: publicOrigin,
+    TWILIO_ACCOUNT_SID: account, TWILIO_AUTH_TOKEN: secret,
+    NEXUS_PHONE_OWNER_NUMBER: owner, NEXUS_PHONE_NUMBER: number,
+    NEXUS_PHONE_PIN_VERIFIER: config.pin, NEXUS_PHONE_OPERATOR_KEY: config.operator,
+    NEXUS_PHONE_LOCAL_MODEL: config.model,
+  };
+  assert.equal(readPhoneConfig(env).owner, owner);
+  assert.throws(() => readPhoneConfig({ ...env, NEXUS_PHONE_NUMBER: "invalid" }),
+    /^Error: Enter the Twilio trial number in international format\.$/);
+  assert.throws(() => readPhoneConfig({ ...env, NEXUS_PHONE_OWNER_NUMBER: number }),
+    /^Error: The Twilio trial number and your verified cell must be different\.$/);
+});
+
 test("trial calls use PIN-protected Gather and Say, with no streaming or repeated model turn", async () => {
   let answers = 0;
   const control = createTwilioCallControl({ ...config, mode: "twilio-trial" }, {

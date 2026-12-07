@@ -35,6 +35,24 @@ function Read-Hidden([string]$Label) {
     }
 }
 
+function Convert-TrialPhoneNumber([string]$Value) {
+    if (!$Value) { return }
+    $clean = $Value.Trim() -replace '^tel:', '' -replace '[\s().\p{Pd}]', ''
+    if ($clean -match '^[2-9][0-9]{9}$') { $clean = '+1' + $clean }
+    elseif ($clean -match '^1[2-9][0-9]{9}$') { $clean = '+' + $clean }
+    if ($clean -match '^\+[1-9][0-9]{7,14}$') { return $clean }
+}
+
+function Read-TrialPhoneNumber([string]$Label, [string]$Proposed, [string]$OtherNumber) {
+    $number = Convert-TrialPhoneNumber $Proposed
+    while (!$number -or $number -eq $OtherNumber) {
+        $number = Convert-TrialPhoneNumber (Read-Hidden $Label)
+        if (!$number) { Write-Host 'Enter the full phone number. U.S. numbers can be pasted with or without +1.' }
+        elseif ($number -eq $OtherNumber) { Write-Host 'This must be different from the other phone number.' }
+    }
+    return $number
+}
+
 $Host.UI.RawUI.WindowTitle = 'Nexus Phone Trial Setup'
 Write-Host 'Nexus phone trial. This setup checks your Twilio Trial account and opens a temporary callback for your Console test.'
 try {
@@ -43,10 +61,8 @@ try {
     $discovered = & node.exe (Join-Path $PSScriptRoot 'twilio-trial-numbers.mjs')
     if ($LASTEXITCODE) { throw 'Twilio Trial account verification failed. Check the message above.' }
     $numbers = $discovered | ConvertFrom-Json
-    $env:NEXUS_PHONE_NUMBER = $numbers.number
-    $env:NEXUS_PHONE_OWNER_NUMBER = $numbers.owner
-    if (!$env:NEXUS_PHONE_NUMBER) { $env:NEXUS_PHONE_NUMBER = Read-Hidden 'Twilio trial number in international format' }
-    if (!$env:NEXUS_PHONE_OWNER_NUMBER) { $env:NEXUS_PHONE_OWNER_NUMBER = Read-Hidden 'Your verified cell number in international format' }
+    $env:NEXUS_PHONE_OWNER_NUMBER = Read-TrialPhoneNumber 'Your verified cell (the phone that rang)' $numbers.owner
+    $env:NEXUS_PHONE_NUMBER = Read-TrialPhoneNumber 'Twilio caller ID (From on the Voice screen)' $numbers.number $env:NEXUS_PHONE_OWNER_NUMBER
     $env:NEXUS_PHONE_TRIAL_PIN = & node.exe -e "process.stdout.write(String(require('node:crypto').randomInt(100000000)).padStart(8, '0'))"
     if ($LASTEXITCODE -or $env:NEXUS_PHONE_TRIAL_PIN -notmatch '^\d{8}$') { throw 'Unable to generate the private call PIN.' }
     Write-Host ('Your private call PIN is ' + $env:NEXUS_PHONE_TRIAL_PIN + '. Keep it in this window.')

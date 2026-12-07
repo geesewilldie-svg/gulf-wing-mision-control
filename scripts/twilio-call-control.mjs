@@ -26,8 +26,8 @@ export function sameSecret(left, right) {
 export function readPhoneConfig(env) {
   if (env.NEXUS_PHONE_ENABLED !== "1")
     throw Error("Nexus phone service is disabled.");
-  const origin = new URL(env.NEXUS_PHONE_PUBLIC_ORIGIN);
-  if (origin.protocol !== "https:" || origin.origin !== env.NEXUS_PHONE_PUBLIC_ORIGIN)
+  const origin = URL.parse(env.NEXUS_PHONE_PUBLIC_ORIGIN || "");
+  if (origin?.protocol !== "https:" || origin.origin !== env.NEXUS_PHONE_PUBLIC_ORIGIN)
     throw Error("Set an exact HTTPS origin for the dedicated phone service.");
   const config = {
     origin: origin.origin,
@@ -40,15 +40,15 @@ export function readPhoneConfig(env) {
     model: env.NEXUS_PHONE_LOCAL_MODEL,
     mode: env.NEXUS_PHONE_MODE || "media-stream",
   };
-  if (!accountId.test(config.account || "") ||
-      !/^[\da-f]{32}$/i.test(config.auth || "") ||
-      !phoneNumber.test(config.owner || "") ||
-      !phoneNumber.test(config.number || "") || config.owner === config.number ||
-      !/^[\da-f]{32}:[\da-f]{64}$/i.test(config.pin || "") ||
-      !/^[\da-f]{64}$/i.test(config.operator || "") ||
-      !/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}$/.test(config.model || "") ||
-      !["media-stream", "twilio-trial"].includes(config.mode))
-    throw Error("The dedicated phone service configuration is incomplete or invalid.");
+  if (!accountId.test(config.account || "")) throw Error("The Twilio Account SID is invalid.");
+  if (!/^[\da-f]{32}$/i.test(config.auth || "")) throw Error("The Twilio Auth Token is invalid.");
+  if (!phoneNumber.test(config.number || "")) throw Error("Enter the Twilio trial number in international format.");
+  if (!phoneNumber.test(config.owner || "")) throw Error("Enter the verified cell number in international format.");
+  if (config.owner === config.number) throw Error("The Twilio trial number and your verified cell must be different.");
+  if (!/^[\da-f]{32}:[\da-f]{64}$/i.test(config.pin || "")) throw Error("The trial PIN verifier is invalid.");
+  if (!/^[\da-f]{64}$/i.test(config.operator || "")) throw Error("The local operator key is invalid.");
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}$/.test(config.model || "")) throw Error("The local Ollama model name is invalid.");
+  if (!["media-stream", "twilio-trial"].includes(config.mode)) throw Error("The phone service mode is invalid.");
   return config;
 }
 

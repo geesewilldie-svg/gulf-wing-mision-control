@@ -131,3 +131,5 @@ After the static TwiML greeting has confirmed carrier reachability, stage the ga
 This rollout supports a user-started Console test with trial minutes, Twilio speech, one verified recipient, and a PIN. Nexus-initiated dialing remains disabled in trial mode.
 
 The assisted Windows prompt can take the already selected Account SID from its local environment. After the owner enters the masked Auth Token, setup uses read-only Twilio API requests to confirm the account is active and still on Trial. It fills a voice number and a verified recipient only when each can be resolved to a single record. Ambiguous or unavailable numbers are entered in the same masked window. Setup generates an eight-digit PIN and displays it locally for the current trial session.
+
+The Windows prompt accepts commonly formatted phone numbers and adds the country code for U.S. entries when needed. It asks for the verified cell first and keeps asking for the Twilio caller ID until the two numbers differ. Gateway validation identifies invalid fields without displaying their contents.
