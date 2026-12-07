@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { randomBytes, scryptSync } from "node:crypto";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { createPhoneGateway } from "./nexus-twilio.mjs";
 import { readPhoneConfig } from "./twilio-call-control.mjs";
@@ -11,6 +13,32 @@ const callback = "/voice/console-trial";
 const expiryMs = 30 * 60_000;
 const routeCheckMs = 60_000;
 const placeholder = "https://trial-placeholder.example.invalid";
+
+function startCallbackDiagnostics(executable) {
+  const file = join(dirname(executable), "trial-callback-status.log");
+  const routes = new Set([callback, "/voice/incoming", "/voice/pin", "/voice/turn"]);
+  let remaining = 40;
+  const write = (line, fileWriter) => {
+    try {
+      fileWriter(file, `${new Date().toISOString()} ${line}\n`, { mode: 0o600 });
+    } catch {
+      remaining = 0;
+      console.warn("The local phone callback diagnostic could not be saved.");
+    }
+  };
+  write("Public callback ready.", writeFileSync);
+  return (req, res) => {
+    if (remaining === 0) return;
+    remaining--;
+    const pathname = req.url?.split("?", 1)[0];
+    const route = routes.has(pathname) ? pathname : "other route";
+    const method = ["POST", "GET"].includes(req.method) ? req.method : "other method";
+    const signature = req.headers["x-twilio-signature"] ? "present" : "absent";
+    res.once("finish", () => {
+      write(`${method} ${route} HTTP ${res.statusCode} (Twilio signature header ${signature})`, appendFileSync);
+    });
+  };
+}
 
 function configForTrial() {
   const pin = process.env.NEXUS_PHONE_TRIAL_PIN;
@@ -39,7 +67,9 @@ function tunnelOrigin(tunnel) {
       const origin = output.match(/https:\/\/[a-z\d-]+\.trycloudflare\.com\b/i)?.[0];
       if (origin) finish(null, origin);
     };
-    const onClose = () => finish(Error("The temporary tunnel closed before it issued a URL."));
+    const onClose = () => finish(Error(/\b429\b|too many requests/i.test(output)
+      ? "Cloudflare is rate-limiting new trial URLs. Wait a few minutes before restarting the phone trial."
+      : "The temporary tunnel closed before it issued a URL."));
     const onError = () => finish(Error("Unable to start the temporary tunnel."));
     function finish(error, origin) {
       clearTimeout(timer);
@@ -94,11 +124,13 @@ async function main() {
   if (!executable || process.argv.length !== 3) throw Error("Cloudflare executable path is required.");
   const config = configForTrial();
   let callbacks;
+  let recordCallback;
   const listener = createServer({ maxHeaderSize: 8192, requestTimeout: 10_000, headersTimeout: 8_000 }, (req, res) => {
     if (!callbacks) {
       res.writeHead(503, { "Cache-Control": "no-store" }).end();
       return;
     }
+    recordCallback?.(req, res);
     callbacks.emit("request", req, res);
   });
   listener.listen(0, loopback);
@@ -126,6 +158,7 @@ async function main() {
     ({ callbacks } = createPhoneGateway({ ...config, origin }));
     console.log("Checking the temporary public callback. This may take up to a minute.");
     await verifyPublicRoute(origin);
+    recordCallback = startCallbackDiagnostics(executable);
     expire = setTimeout(stop, expiryMs);
     console.log("\nPaste this into Twilio's Custom TwiML URL:");
     console.log(origin + callback);
