@@ -9,6 +9,7 @@ import { readPhoneConfig } from "./twilio-call-control.mjs";
 const loopback = "127.0.0.1";
 const callback = "/voice/console-trial";
 const expiryMs = 30 * 60_000;
+const routeCheckMs = 60_000;
 const placeholder = "https://trial-placeholder.example.invalid";
 
 function configForTrial() {
@@ -57,21 +58,35 @@ function tunnelOrigin(tunnel) {
 }
 
 async function verifyPublicRoute(origin) {
-  const post = async (path) => {
-    const res = await fetch(origin + path, {
-      method: "POST", body: new URLSearchParams({ AccountSid: "unverified" }),
-      redirect: "error", signal: AbortSignal.timeout(3500),
-    });
-    const body = await res.text();
-    return [res.status, body];
+  const post = async (path, expectedStatus, expectedBody) => {
+    try {
+      const res = await fetch(origin + path, {
+        method: "POST", body: new URLSearchParams({ AccountSid: "unverified" }),
+        redirect: "error", signal: AbortSignal.timeout(3500),
+      });
+      const body = await res.text();
+      if (res.status === expectedStatus && body === expectedBody) return null;
+      return res.status === expectedStatus ? `HTTP ${res.status} with unexpected response` : `HTTP ${res.status}`;
+    } catch (error) {
+      if (["ENOTFOUND", "EAI_AGAIN"].includes(error.cause?.code)) return "address did not resolve";
+      if (error.name === "TimeoutError" || error.cause?.code === "UND_ERR_CONNECT_TIMEOUT") return "request timed out";
+      return "connection failed";
+    }
   };
-  for (let attempt = 0; attempt < 6; attempt++) {
-    const checks = await Promise.all([post(callback), post("/nexus")]).catch(() => null);
-    if (checks?.[0]?.[0] === 403 && checks[0][1] === "Rejected" &&
-        checks[1][0] === 404 && checks[1][1] === "Not found") return;
-    await wait(1000);
-  }
-  throw Error("The signed phone route could not be verified at the temporary public URL.");
+  // Quick Tunnel can announce its hostname before public DNS and routing are ready.
+  const deadline = performance.now() + routeCheckMs;
+  let phone;
+  let other;
+  do {
+    [phone, other] = await Promise.all([
+      post(callback, 403, "Rejected"),
+      post("/nexus", 404, "Not found"),
+    ]);
+    if (!phone && !other) return;
+    const remaining = deadline - performance.now();
+    if (remaining > 0) await wait(Math.min(3000, remaining));
+  } while (performance.now() < deadline);
+  throw Error(`The temporary public URL could not be verified after one minute (phone route: ${phone ?? "passed"}, unrelated path: ${other ?? "passed"}).`);
 }
 
 async function main() {
@@ -109,6 +124,7 @@ async function main() {
     child.stdout.resume();
     child.stderr.resume();
     ({ callbacks } = createPhoneGateway({ ...config, origin }));
+    console.log("Checking the temporary public callback. This may take up to a minute.");
     await verifyPublicRoute(origin);
     expire = setTimeout(stop, expiryMs);
     console.log("\nPaste this into Twilio's Custom TwiML URL:");
