@@ -74,3 +74,11 @@ Capture prerequisite continuation: [local camera/screen preview](nexus-local-cap
 Single-frame continuation: [local image description](nexus-local-frame-analysis.md) sends one explicitly sampled preview JPEG to a digest-bound local vision/completion model without memory, conversation or hosted fallback. It returns unverified historical text; native/real-model acceptance remains separate.
 
 Visual-question continuation: [questions about one frame](nexus-visual-questions.md) now let the owner supply one bounded question with an explicit newly sampled local image. Results remain unverified historical text, with no memory/history or tool authority; voice and continuous vision integration remain later work.
+
+## Regular phone calls for the owner
+
+The owner chose calls through the phone’s normal dialer. A dedicated number should let Nexus call the owner and let the owner call Nexus back. The first release covers one verified owner number. The first outbound call should be initiated from the Controller. Proactive calls need separately selected triggers and quiet hours. Require a separate PIN on dial-in before sharing private context or offering task changes.
+
+The carrier adapter needs an approved number, a reachable HTTPS callback, and a secure bidirectional audio relay. Keep carrier credentials in service configuration. Validate callbacks, bind the audio stream to the call, and keep the Controller and its pairing separate. Handle busy, no-answer, hangup, duplicate events, and a stopped laptop. Call recording is off by default. Activate the carrier only after the owner approves any number and usage charges.
+
+The local audio adapter converts the existing voice worker’s mono PCM reply to telephone G.711 mu-law audio and converts telephone audio to 16 kHz mono PCM for local transcription. Run `node --test scripts/phone-audio.test.mjs` for format and bounds checks. With the local speech worker running, `node scripts/check-phone-audio.mjs` rehearses both directions with synthetic phrases over loopback. Carrier call control, streaming, and live acceptance are still required.
