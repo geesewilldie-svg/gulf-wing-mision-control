@@ -121,3 +121,11 @@ If Twilio’s Console offers **Custom TwiML URL** for a manually started outboun
 | Video | Join the same private room from laptop and phone | Short-lived participant access and a Nexus call view |
 
 Trial allowances and restrictions are product-specific. Confirm the amounts and supported operations in the connected account before any tests. Keep paid activation, public contact lists, recording, and mass sending outside the owner trial. [Twilio trial capabilities](https://www.twilio.com/docs/usage/trials)
+
+### Temporary Console call on Windows
+
+After the static TwiML greeting has confirmed carrier reachability, stage the gateway in a separate Windows checkout. Put the official pinned x64 Cloudflare executable in that checkout’s ignored `.gulf-wing/phone-trial-tools` directory. The setup verifies the release SHA-256 and the presence of an installed local chat model before opening an endpoint.
+
+`scripts/start-nexus-twilio-trial.ps1` accepts the trial account details, verified cell, and separate eight-digit call PIN through masked prompts. The launcher derives a salted PIN verifier, keeps the inputs in the local process, and starts a short-lived public HTTPS callback on a fresh loopback port. The connector receives no carrier credentials. Only the dedicated signed voice routes are served, with neither Nexus’s dashboard nor the local dial command on the tunnel. The setup confirms invalid carrier signatures are rejected and that a Nexus UI path is absent before printing the exact Console URL. Close the setup with Ctrl+C or let the tunnel expire after 30 minutes. Keep the terminal open during the trial call.
+
+This rollout supports a user-started Console test with trial minutes, Twilio speech, one verified recipient, and a PIN. Nexus-initiated dialing remains disabled in trial mode.
