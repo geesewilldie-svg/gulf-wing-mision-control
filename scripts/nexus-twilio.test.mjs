@@ -69,6 +69,12 @@ test("trial calls use PIN-protected Gather and Say, with no streaming or repeate
   assert.equal(answers, 1);
   assert.match(await signed(action, { ...speech, SpeechResult: "A different request" }), /<Hangup/);
   assert.equal(control.authenticatedUpgrade("/voice/media/", sign(publicOrigin + "/voice/media/")), false);
+
+  const consoleCall = { AccountSid: account, CallSid: callB, From: number, To: owner };
+  assert.match(await signed("/voice/console-trial", incoming), /<Hangup/);
+  assert.match(await signed("/voice/console-trial?unexpected=1", consoleCall), /<Hangup/);
+  assert.match(await signed("/voice/console-trial", consoleCall), /<Gather input="dtmf"/);
+  assert.match(await signed("/voice/pin", { ...consoleCall, Digits: pin }), /<Gather input="speech"/);
 });
 
 test("simulated carrier supports owner-only outbound and authenticated callback audio", { timeout: 15_000 }, async (t) => {

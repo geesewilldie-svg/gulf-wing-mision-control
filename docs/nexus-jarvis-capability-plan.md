@@ -110,6 +110,8 @@ For the current free trial, set `NEXUS_PHONE_MODE=twilio-trial` in private servi
 
 The owner also selected the other four products visible in the Console. Keep the first acceptance recipient/device under the owner’s control for every channel.
 
+If Twilio’s Console offers **Custom TwiML URL** for a manually started outbound trial call, set that field to the dedicated gateway’s public origin followed by `/voice/console-trial`. This path accepts only a signed callback from the configured trial number to the verified owner number, then asks for the phone PIN. Nexus’s own trial dial command stays disabled. Use `/voice/incoming` for an inbound number webhook. The Console’s custom outbound flow still requires a real zero-cost acceptance test.
+
 | Capability | First trial check | Nexus setup still needed |
 | --- | --- | --- |
 | Voice | Verify a trial inbound Nexus conversation and separately verify the carrier using its outbound sample call | Dedicated HTTPS callback, carrier configuration, and approved custom outbound calling |

@@ -103,7 +103,7 @@ export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.
   async function webhook(request) {
     const url = new URL(request.url);
     const path = url.pathname + url.search;
-    if (!["/voice/incoming", "/voice/answer", "/voice/pin", "/voice/turn"].includes(url.pathname))
+    if (!["/voice/incoming", "/voice/answer", "/voice/console-trial", "/voice/pin", "/voice/turn"].includes(url.pathname))
       return text(404, "Not found");
     if (request.method !== "POST") return text(405, "Method not allowed");
     if (!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(request.headers.get("content-type") || ""))
@@ -155,6 +155,10 @@ export function createTwilioCallControl(config, { fetcher = fetch, clock = Date.
     }
     if (url.pathname === "/voice/incoming") {
       if (url.search || !incoming) return hangup();
+    } else if (url.pathname === "/voice/console-trial") {
+      // This callback accepts a call started manually in Twilio Console. It does
+      // not issue a Twilio REST request or bypass the trial dial-command guard.
+      if (config.mode !== "twilio-trial" || url.search || !outgoing) return hangup();
     } else {
       const attempt = url.searchParams.get("attempt");
       if (!outgoing || !nonceText.test(attempt || "") || [...url.searchParams].length !== 1 ||
