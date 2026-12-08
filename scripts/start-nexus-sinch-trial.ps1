@@ -1,6 +1,6 @@
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup'
+$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup - Automatic Secret'
 $root = Split-Path -Parent $PSScriptRoot
 $connector = Join-Path $root '.gulf-wing\phone-trial-tools\cloudflared.exe'
 $hash = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba'
@@ -42,15 +42,35 @@ function Read-Phone([string]$Label, [string]$Other) {
     } while ($true)
 }
 
+function Get-VoiceServiceSecret([string]$Project, [string]$Service, [string]$KeyId, [string]$KeySecret) {
+    $pair = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($KeyId + ':' + $KeySecret))
+    $uri = 'https://voice.api.sinch.com/v2/projects/' + $Project + '/services/' + $Service
+    try {
+        $record = Invoke-RestMethod -Uri $uri -Method Get -Headers @{ Authorization = 'Basic ' + $pair } `
+            -MaximumRedirection 0 -TimeoutSec 12
+    } catch {
+        $status = 'unavailable'
+        if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+        throw ('Sinch could not read the Voice service. HTTP status ' + $status + '. Check the project access key and service ID.')
+    }
+    if ($record.serviceId -ne $Service -or $record.projectId -ne $Project -or
+        $record.serviceSecret -notmatch '^[A-Za-z0-9+/]{22,128}={0,2}$') {
+        throw 'Sinch did not return the expected Voice service signing settings.'
+    }
+    return $record.serviceSecret
+}
+
 Write-Host 'Start only after the Sinch free test number is active. Setup does not order a number, add funds or place a call.'
 try {
     $env:NEXUS_SINCH_OWNER = Read-Phone 'Your verified cell' ''
     $env:NEXUS_SINCH_NUMBER = Read-Phone 'Your free Sinch test number' $env:NEXUS_SINCH_OWNER
     $env:SINCH_SERVICE_KEY = Read-Value 'Voice service ID or key from Configure call behaviour' '^[\w-]{8,100}$'
-    $env:SINCH_SERVICE_SECRET = Read-Value 'Voice service webhook secret' '^[A-Za-z0-9+/]{22,128}={0,2}$' -Hidden
     $env:SINCH_PROJECT_ID = Read-Value 'Project ID from Project settings' '^[a-fA-F0-9-]{36}$'
     $env:SINCH_ACCESS_KEY_ID = Read-Value 'Project access key ID' '^[\w-]{8,128}$'
     $env:SINCH_ACCESS_KEY_SECRET = Read-Value 'Project access key secret' '^[\w+/=\-]{12,256}$' -Hidden
+    $env:SINCH_SERVICE_SECRET = Get-VoiceServiceSecret $env:SINCH_PROJECT_ID $env:SINCH_SERVICE_KEY `
+        $env:SINCH_ACCESS_KEY_ID $env:SINCH_ACCESS_KEY_SECRET
+    Write-Host 'Verified the selected Voice service and retrieved its signing secret privately.'
     $env:NEXUS_SINCH_MODEL = $model.name
     & node.exe (Join-Path $PSScriptRoot 'start-nexus-sinch-trial.mjs') $connector
     if ($LASTEXITCODE) { throw 'The Sinch trial setup did not start. See the message above.' }
