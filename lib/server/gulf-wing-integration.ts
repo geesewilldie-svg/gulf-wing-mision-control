@@ -320,10 +320,13 @@ export function readGulfWingInbox({
   env = process.env,
   dataDir,
   eventId,
-}: Options & { eventId?: string } = {}) {
+  jobId,
+}: Options & { eventId?: string; jobId?: string } = {}) {
   const config = settings(env);
   if (!config) fail(503, "Gulf Wing integration is not configured");
   if (eventId !== undefined && !safeId(eventId)) fail(400, "Invalid event ID");
+  if (jobId !== undefined && !safeId(jobId)) fail(400, "Invalid job ID");
+  if (eventId !== undefined && jobId !== undefined) fail(400, "Specify only one lookup filter");
   const filename = path.join(
     dataDir || env.GW_SYNC_DATA_DIR || path.join(process.cwd(), ".gulf-wing"),
     INBOX_FILENAME,
@@ -331,19 +334,24 @@ export function readGulfWingInbox({
   if (!existsSync(filename)) return [];
   const db = new DatabaseSync(filename, { readOnly: true });
   try {
-    const rows = eventId === undefined
+    const rows = eventId !== undefined
       ? db.prepare(
-        "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
-      ).all(config.companyId)
-      : db.prepare(
         "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? AND event_id=?",
-      ).all(config.companyId, eventId);
+      ).all(config.companyId, eventId)
+      : jobId !== undefined
+        ? db.prepare(
+          "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? AND json_extract(payload,'$.jobId')=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
+        ).all(config.companyId, jobId)
+        : db.prepare(
+          "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
+        ).all(config.companyId);
     return rows.map((row) => {
       const entry = projectGulfWingInboxEvent(
         { ...JSON.parse(row.payload as string), receivedAt: row.received_at },
         config.companyId,
       );
-      if (eventId !== undefined && entry.eventId !== eventId)
+      if ((eventId !== undefined && entry.eventId !== eventId) ||
+          (jobId !== undefined && entry.jobId !== jobId))
         fail(503, "Inbox data is unavailable");
       return entry;
     });

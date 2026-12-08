@@ -56,11 +56,13 @@ test('out-of-order events stay immutable and configured company inspection is is
  assert.deepEqual(readGulfWingInbox({env:{...env,GULF_WING_COMPANY_ID:'another'},dataDir}),[]);
 }));
 
-test('local operator can reconcile an exact older receipt without changing public reads',async()=>fixture(async({receiver,dataDir})=>{
- const original={...event,eventId:'evt_earlier'};
+test('local operator can reconcile older receipts by exact event or job ID',async()=>fixture(async({receiver,dataDir})=>{
+ const original={...event,eventId:'evt_earlier',jobId:'job_earlier'};
  assert.equal((await receiver.handle(request(original),'events')).status,200);
  const later=createGulfWingReceiver({env,now:()=>NOW+1000,dataDir});
- for(let i=0;i<200;i++){
+ const middle={...original,eventId:'evt_earlier_2',eventType:'job.rework'};
+ assert.equal((await later.handle(request(middle),'events')).status,200);
+ for(let i=0;i<201;i++){
   assert.equal((await later.handle(request({...event,eventId:'evt_recent_'+i}),'events')).status,200);
  }
  const args=['scripts/gulf-wing-inbox.mjs'];
@@ -73,6 +75,15 @@ test('local operator can reconcile an exact older receipt without changing publi
  const matched=cli(['--event-id',original.eventId]);
  assert.equal(matched.status,0);
  assert.deepEqual(JSON.parse(matched.stdout),[{...original,receivedAt:new Date(NOW).toISOString()}]);
+ const byJob=cli(['--job-id',original.jobId]);
+ assert.equal(byJob.status,0);
+ assert.deepEqual(JSON.parse(byJob.stdout).map(item=>item.eventId),[middle.eventId,original.eventId]);
+ assert.deepEqual(JSON.parse(cli(['--job-id',original.jobId.toUpperCase()]).stdout),[]);
+ assert.deepEqual(JSON.parse(cli(['--job-id',original.jobId],'another').stdout),[]);
+ assert.equal(JSON.parse(cli(['--job-id',event.jobId]).stdout).length,200);
+ assert.equal(cli(['--job-id','../invalid']).status,2);
+ assert.equal(cli(['--event-id',original.eventId,'--job-id',original.jobId]).status,2);
+ assert.throws(()=>readGulfWingInbox({env,dataDir,eventId:original.eventId,jobId:original.jobId}),{status:400});
  assert.deepEqual(JSON.parse(cli(['--event-id','evt_absent']).stdout),[]);
  assert.deepEqual(JSON.parse(cli(['--event-id',original.eventId],'another').stdout),[]);
  assert.equal(cli(['--event-id','../invalid']).status,2);

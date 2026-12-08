@@ -45,6 +45,14 @@ node scripts/gulf-wing-inbox.mjs --event-id evt_example
 
 This returns a JSON array containing the matching receipt or `[]`. It searches the configured company's local database only, not another host or the sender's queue. No match means this database has no matching receipt; it does not establish that another host never received it.
 
+If you only have the exact job ID, search that job's retained history instead:
+
+```sh
+node scripts/gulf-wing-inbox.mjs --job-id job_example
+```
+
+This finds up to 200 matching receipts (newest received first), including receipts outside the default snapshot. It is case-sensitive and local only; the web and signed remote inbox still return the bounded latest snapshot. Select only one filter at a time.
+
 There is no unauthenticated inbox read endpoint. This is a read command for a trusted local operator, not a mobile/customer API. It does not export or print the integration key.
 
 Never rotate the company ID/key while an ambiguous sender request is unresolved. Coordinate sender and receiver changes and retain source event IDs. A changed company ID selects an isolated inbox namespace. Keep clocks synchronized. After host/database restoration, reconcile accepted event IDs with the sender's durable queue before continuing; duplicates remain safe. Revoke the integration by removing its key from both hosts. Disabling this receiver does not disable Controller sync, and Controller credentials cannot bypass receiver authentication.
