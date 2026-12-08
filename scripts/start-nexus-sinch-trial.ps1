@@ -1,6 +1,6 @@
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup - Secure Sign-in'
+$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup - Find Voice Service'
 $root = Split-Path -Parent $PSScriptRoot
 $connector = Join-Path $root '.gulf-wing\phone-trial-tools\cloudflared.exe'
 $hash = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba'
@@ -71,7 +71,8 @@ function Get-VoiceServiceSecret([string]$Project, [string]$Service, [string]$Tok
     } catch {
         $status = 'unavailable'
         if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
-        throw ('The project key was accepted, but the Voice service lookup returned HTTP ' + $status + '. Check that the service and access key belong to this project.')
+        if ($status -eq 404) { return }
+        throw ('The project key was accepted, but the Voice service lookup returned HTTP ' + $status + '.')
     }
     if ($record.serviceId -ne $Service -or $record.projectId -ne $Project -or
         $record.serviceSecret -notmatch '^[A-Za-z0-9+/]{22,128}={0,2}$') {
@@ -80,19 +81,65 @@ function Get-VoiceServiceSecret([string]$Project, [string]$Service, [string]$Tok
     return $record.serviceSecret
 }
 
+function Get-SinchServiceForNumber([string]$Project, [string]$Number, [string]$Token) {
+    $headers = @{ Authorization = 'Bearer ' + $Token }
+    $idPattern = '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$'
+    $numberUri = 'https://numbers.api.sinch.com/v1/projects/' + $Project + '/activeNumbers/' + [Uri]::EscapeDataString($Number)
+    try {
+        $active = Invoke-RestMethod -Uri $numberUri -Method Get -Headers $headers -MaximumRedirection 0 -TimeoutSec 12
+    } catch {
+        Write-Host 'Sinch Numbers did not return this test number. Checking the project for its default Voice service.'
+    }
+    if ($active.phoneNumber -eq $Number -and $active.voiceConfiguration.type -notin @('FAX','EST')) {
+        foreach ($id in @($active.voiceConfiguration.serviceId, $active.voiceConfiguration.appId) | Select-Object -Unique) {
+            if ($id -match $idPattern) {
+                $secret = Get-VoiceServiceSecret $Project $id $Token
+                if ($secret) { return @{ Id = $id; Secret = $secret } }
+            }
+        }
+    }
+
+    $defaultUri = 'https://voice.api.sinch.com/v2/projects/' + $Project + '/services?isDefault=true'
+    try {
+        $services = Invoke-RestMethod -Uri $defaultUri -Method Get -Headers $headers -MaximumRedirection 0 -TimeoutSec 12
+    } catch {
+        Write-Host 'Could not list the default Voice service in this project.'
+    }
+    $default = @($services.services | Where-Object { $_.isDefault -eq $true -and $_.serviceId -match $idPattern -and $_.projectId -eq $Project })
+    if ($default.Count -eq 1) {
+        $answer = Read-Host 'Is your free number assigned to this project''s default Programmable Voice service? Type yes to use it'
+        if ($answer -eq 'yes') {
+            $secret = Get-VoiceServiceSecret $Project $default[0].serviceId $Token
+            if ($secret) { return @{ Id = $default[0].serviceId; Secret = $secret } }
+        }
+    }
+    return
+}
+
 Write-Host 'Start only after the Sinch free test number is active. Setup does not order a number, add funds or place a call.'
 try {
     $env:NEXUS_SINCH_OWNER = Read-Phone 'Your verified cell' ''
     $env:NEXUS_SINCH_NUMBER = Read-Phone 'Your free Sinch test number' $env:NEXUS_SINCH_OWNER
-    $env:SINCH_SERVICE_KEY = Read-Value 'Voice service ID or key from Configure call behaviour' '^[\w-]{8,100}$'
-    $env:SINCH_PROJECT_ID = Read-Value 'Project ID from Project settings' '^[a-fA-F0-9-]{36}$'
+    $idPattern = '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$'
+    $env:SINCH_PROJECT_ID = Read-Value 'Project ID from Project settings' $idPattern
     do {
         $keyId = Read-Value 'Project access key ID' '^[\w-]{8,128}$'
         $keySecret = Read-Value 'Project access key secret' '^[\x21-\x7E]{1,512}$' -Hidden
         try { $env:SINCH_ACCESS_TOKEN = Get-SinchAccessToken $keyId $keySecret }
         finally { Remove-Variable keySecret,keyId -ErrorAction SilentlyContinue }
     } until ($env:SINCH_ACCESS_TOKEN)
-    $env:SINCH_SERVICE_SECRET = Get-VoiceServiceSecret $env:SINCH_PROJECT_ID $env:SINCH_SERVICE_KEY $env:SINCH_ACCESS_TOKEN
+    $service = Get-SinchServiceForNumber $env:SINCH_PROJECT_ID $env:NEXUS_SINCH_NUMBER $env:SINCH_ACCESS_TOKEN
+    if (!$service) {
+        do {
+            $id = Read-Value 'Voice service ID from the same Sinch project' $idPattern
+            $secret = Get-VoiceServiceSecret $env:SINCH_PROJECT_ID $id $env:SINCH_ACCESS_TOKEN
+            if (!$secret) { Write-Host 'Sinch did not find that Voice service in this project. Check the service ID and try again.' }
+        } until ($secret)
+        $service = @{ Id = $id; Secret = $secret }
+    }
+    $env:SINCH_SERVICE_KEY = $service.Id
+    $env:SINCH_SERVICE_SECRET = $service.Secret
+    Remove-Variable service,secret -ErrorAction SilentlyContinue
     Write-Host 'Verified the selected Voice service and retrieved its signing secret privately.'
     $env:NEXUS_SINCH_MODEL = $model.name
     & node.exe (Join-Path $PSScriptRoot 'start-nexus-sinch-trial.mjs') $connector
