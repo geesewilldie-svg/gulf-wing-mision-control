@@ -42,12 +42,12 @@ async function verifyCallback(origin, signal) {
 async function run() {
   const executable = process.argv[2];
   if (!executable || process.argv.length !== 3) throw Error("Provide the verified Windows connector path.");
-  const { SINCH_PROJECT_ID: project, SINCH_ACCESS_KEY_ID: accessId, SINCH_ACCESS_KEY_SECRET: accessSecret,
+  const { SINCH_PROJECT_ID: project, SINCH_ACCESS_TOKEN: accessToken,
     SINCH_SERVICE_KEY: serviceKey, SINCH_SERVICE_SECRET: serviceSecret, NEXUS_SINCH_OWNER: owner,
     NEXUS_SINCH_NUMBER: number, NEXUS_SINCH_MODEL: model } = process.env;
-  for (const key of ["SINCH_ACCESS_KEY_SECRET", "SINCH_SERVICE_SECRET"]) delete process.env[key];
-  if (!/^[0-9a-f-]{36}$/i.test(project || "") || !/^[\w-]{8,128}$/.test(accessId || "") ||
-      !/^[\x21-\x7E]{1,512}$/.test(accessSecret || "")) throw Error("Provide the Sinch project and project access credentials.");
+  for (const key of ["SINCH_ACCESS_TOKEN", "SINCH_SERVICE_SECRET"]) delete process.env[key];
+  if (!/^[0-9a-f-]{36}$/i.test(project || "") || !/^[A-Za-z0-9._~+/=-]{16,8192}$/.test(accessToken || ""))
+    throw Error("Provide the Sinch project ID and access token.");
   if (!/^[\w][\w.:/-]{0,119}$/.test(model || "")) throw Error("Provide an installed local Ollama chat model.");
 
   let gateway;
@@ -94,7 +94,7 @@ async function run() {
     console.log("  allow one callback    Accept one incoming call from your verified cell");
     console.log("  call with trial credit    Request one outbound call to that same cell");
     console.log("Leave this window open. The temporary callback lasts up to 30 minutes.");
-    const authority = "Basic " + Buffer.from(`${accessId}:${accessSecret}`).toString("base64");
+    const authority = "Bearer " + accessToken;
     terminal = createInterface({ input: process.stdin });
     terminal.once("close", stopNow);
     terminal.on("line", async (line) => {
