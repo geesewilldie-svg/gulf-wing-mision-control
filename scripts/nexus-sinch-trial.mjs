@@ -11,6 +11,42 @@ const phone = (number) => ({ type: "PHONE", phone: { number } });
 const hangup = (callName) => ({ command: "hangup", callName });
 const bridge = { command: "bridgeCall", bridgeName: "nexus-bridge" };
 
+function isTrialWebhook(value) {
+  const url = typeof value === "string" && URL.parse(value);
+  return url && url.protocol === "https:" && /^[a-z\d-]+\.trycloudflare\.com$/i.test(url.hostname) &&
+    !url.username && !url.password && !url.port && !url.search && !url.hash && url.pathname === webhookPath;
+}
+
+export async function configureSinchWebhook({ project, service, token, url, signal }, fetcher = fetch) {
+  const id = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  if (!id.test(project) || !id.test(service) || !isTrialWebhook(url))
+    throw Error("The Voice service or temporary callback identifier is invalid.");
+  const endpoint = `https://voice.api.sinch.com/v2/projects/${project}/services/${service}`;
+  const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+  const get = async () => {
+    const reply = await fetcher(endpoint, { headers, redirect: "error", signal });
+    if (!reply.ok) throw Error(`Sinch could not read the Voice service (HTTP ${reply.status}).`);
+    const data = await reply.json();
+    if (data.serviceId?.toLowerCase() !== service.toLowerCase() || data.projectId?.toLowerCase() !== project.toLowerCase())
+      throw Error("Sinch returned a different Voice service.");
+    return data.callBehavior;
+  };
+  const behavior = await get();
+  if (behavior?.type === "WEBHOOK" && behavior.webhook?.url === url) return "saved";
+  const previous = behavior?.webhook;
+  const canReplace = behavior?.type === "WEBHOOK" && isTrialWebhook(previous?.url) &&
+    (!previous.fallbackUrl || previous.url === previous.fallbackUrl);
+  if (behavior && behavior.type !== "NONE" && !canReplace) return "existing";
+  const response = await fetcher(endpoint, {
+    method: "PATCH", headers, redirect: "error", signal,
+    body: JSON.stringify({ callBehavior: { type: "WEBHOOK", webhook: { url } } }),
+  });
+  if (!response.ok) throw Error(`Sinch could not save the webhook (HTTP ${response.status}).`);
+  const saved = await get();
+  if (saved?.type !== "WEBHOOK" || saved.webhook?.url !== url) throw Error("Sinch did not confirm the webhook URL.");
+  return "saved";
+}
+
 export function createSinchTrial({ owner, number, origin, serviceKey, serviceSecret, model }, {
   voice = localPhoneVoice(model), clock = Date.now, acceptIncoming = () => true,
 } = {}) {

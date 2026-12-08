@@ -4,7 +4,37 @@ import { once } from "node:events";
 import { test } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 import WebSocket from "ws";
-import { createSinchTrial } from "./nexus-sinch-trial.mjs";
+import { configureSinchWebhook, createSinchTrial } from "./nexus-sinch-trial.mjs";
+
+test("Sinch setup only writes the selected service and preserves other call routing", async () => {
+  const project = "11111111-1111-1111-1111-111111111111";
+  const service = "22222222-2222-2222-2222-222222222222";
+  const url = "https://nexus-fixture.trycloudflare.com/voice/sinch";
+  const token = "fixture-access-token";
+  const calls = [];
+  let callBehavior = { type: "STATIC", static: { commands: [{ command: "answer" }] } };
+  const stub = async (endpoint, options) => {
+    assert.equal(endpoint, `https://voice.api.sinch.com/v2/projects/${project}/services/${service}`);
+    assert.equal(options.headers.Authorization, "Bearer " + token);
+    assert.equal(options.redirect, "error");
+    calls.push(options.method ?? "GET");
+    if (options.method === "PATCH") {
+      callBehavior = JSON.parse(options.body).callBehavior;
+      assert.deepEqual(callBehavior, { type: "WEBHOOK", webhook: { url } });
+    }
+    return Response.json({ projectId: project, serviceId: service, callBehavior });
+  };
+  const request = { project, service, token, url };
+  assert.equal(await configureSinchWebhook(request, stub), "existing");
+  callBehavior = { type: "WEBHOOK", webhook: { url: "https://other.trycloudflare.com/voice/sinch", fallbackUrl: "https://outside.example.com/" } };
+  assert.equal(await configureSinchWebhook(request, stub), "existing");
+  assert.deepEqual(calls.splice(0), ["GET", "GET"]);
+  callBehavior = { type: "NONE" };
+  assert.equal(await configureSinchWebhook(request, stub), "saved");
+  assert.deepEqual(calls.splice(0), ["GET", "PATCH", "GET"]);
+  assert.equal(await configureSinchWebhook(request, stub), "saved");
+  assert.deepEqual(calls, ["GET"]);
+});
 
 test("Sinch trial routing verifies callbacks and passes only owner calls to Nexus", async () => {
   const owner = "+12025550122";

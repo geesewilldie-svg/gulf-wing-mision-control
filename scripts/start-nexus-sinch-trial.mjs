@@ -3,7 +3,7 @@ import { once } from "node:events";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { setTimeout as wait } from "node:timers/promises";
-import { createSinchTrial } from "./nexus-sinch-trial.mjs";
+import { configureSinchWebhook, createSinchTrial } from "./nexus-sinch-trial.mjs";
 
 const path = "/voice/sinch";
 
@@ -88,7 +88,17 @@ async function run() {
     console.log("Checking the temporary Sinch callback.");
     await verifyCallback(origin, stop.signal);
     deadline = setTimeout(stopNow, 30 * 60_000);
-    console.log("Paste this into your Sinch Voice service webhook URL:");
+    try {
+      const result = await configureSinchWebhook({
+        project, service: serviceKey, token: accessToken, url: origin + path,
+        signal: AbortSignal.any([stop.signal, AbortSignal.timeout(12_000)]),
+      });
+      console.log(result === "saved" ? "Sinch saved and verified the Nexus webhook."
+        : "The Voice service already has different call behavior. It was left in place.");
+    } catch (error) {
+      console.log(error.message.startsWith("Sinch ") ? error.message : "The Voice service webhook could not be saved automatically.");
+    }
+    console.log("Nexus callback URL:");
     console.log(origin + path);
     console.log("Both live tests are off. After confirming the free test number and trial credit, type:");
     console.log("  allow one callback    Accept one incoming call from your verified cell");
