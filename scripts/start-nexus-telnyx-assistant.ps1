@@ -16,10 +16,17 @@ $model = $models.models | Where-Object {
 if (!$model) { throw 'No local Ollama chat model is ready.' }
 if ($CheckOnly) { Write-Host 'Verified the connector and the local chat model.'; return }
 
-$cell = Read-Host 'Enter the verified cell from Telnyx, including +1 for US numbers'
-$cell = $cell.Trim() -replace '[\s().-]', ''
-if ($cell -match '^[2-9][0-9]{9}$') { $cell = '+1' + $cell }
-if ($cell -notmatch '^\+[1-9][0-9]{7,14}$') { throw 'Enter the verified cell in international format.' }
+function Convert-VerifiedCell([string]$Value) {
+    $number = $Value.Trim() -replace '^tel:', '' -replace '[\s().\p{Pd}]', ''
+    if ($number -match '^[2-9][0-9]{9}$') { $number = '+1' + $number }
+    elseif ($number -match '^1[2-9][0-9]{9}$') { $number = '+' + $number }
+    if ($number -match '^\+[1-9][0-9]{7,14}$') { return $number }
+}
+
+do {
+    $cell = Convert-VerifiedCell (Read-Host 'Enter your verified Telnyx cell (US: 10 digits work)')
+    if (!$cell) { Write-Host 'Type the full cell number. For a US number, 10 digits are enough.' }
+} until ($cell)
 $env:NEXUS_ASSISTANT_VERIFIED_CELL = $cell
 $env:NEXUS_ASSISTANT_LOCAL_MODEL = $model.name
 try {
