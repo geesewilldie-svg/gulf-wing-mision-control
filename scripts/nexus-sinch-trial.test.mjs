@@ -15,10 +15,12 @@ test("Sinch trial routing verifies callbacks and passes only owner calls to Nexu
   const timestamp = new Date(now).toISOString();
   const path = "/voice/sinch";
   const questions = [];
+  let armed = false;
   const { server, prepareOutbound } = createSinchTrial({
     owner, number, serviceKey, serviceSecret: key.toString("base64"), origin: "https://sinch-fixture.example.org", model: "fixture",
   }, {
     clock: () => now,
+    acceptIncoming: () => armed,
     voice: { async answer(messages) { questions.push(messages); return "Hello from Nexus."; } },
   });
   server.listen(0, "127.0.0.1");
@@ -44,6 +46,8 @@ test("Sinch trial routing verifies callbacks and passes only owner calls to Nexu
     assert.equal((await webhook(incoming, { time: new Date(now - 121_000).toISOString() })).status, 403);
     assert.equal((await webhook({ ...incoming, call: { ...incoming.call, from: { phone: { number: "+12025550199" } } } })).status, 403);
     assert.equal((await fetch("http://" + loopback + "/nexus")).status, 404);
+    assert.equal((await webhook(incoming)).status, 403);
+    armed = true;
     const accepted = await webhook(incoming);
     assert.equal(accepted.status, 200);
     const route = await accepted.json();

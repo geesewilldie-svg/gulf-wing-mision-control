@@ -1,0 +1,62 @@
+param([switch]$CheckOnly)
+$ErrorActionPreference = 'Stop'
+$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup'
+$root = Split-Path -Parent $PSScriptRoot
+$connector = Join-Path $root '.gulf-wing\phone-trial-tools\cloudflared.exe'
+$hash = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba'
+if (!(Test-Path -LiteralPath $connector -PathType Leaf) -or
+    (Get-FileHash -LiteralPath $connector -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash) {
+    throw 'The verified Windows Cloudflare connector is missing.'
+}
+$null = Get-Command node.exe -ErrorAction Stop
+$models = Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 6
+$model = $models.models | Where-Object {
+    $_.name -match '^[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,119}$' -and $_.name -notmatch 'embed|minilm|nomic|bge-'
+} | Sort-Object size | Select-Object -First 1
+if (!$model) { throw 'No local Ollama chat model is ready.' }
+if ($CheckOnly) { Write-Host 'Verified the connector and local chat model.'; return }
+
+function Read-Value([string]$Label, [string]$Pattern, [switch]$Hidden) {
+    do {
+        if ($Hidden) {
+            $inputValue = Read-Host $Label -AsSecureString
+            $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($inputValue)
+            try { $value = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer).Trim() }
+            finally {
+                [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
+                $inputValue.Dispose()
+            }
+        } else { $value = (Read-Host $Label).Trim() }
+        if ($value -match $Pattern) { return $value }
+        Write-Host 'That value has an unexpected format. Paste it again from Sinch.'
+    } while ($true)
+}
+
+function Read-Phone([string]$Label, [string]$Other) {
+    do {
+        $phone = (Read-Host $Label).Trim() -replace '^tel:', '' -replace '[\s().\p{Pd}]', ''
+        if ($phone -match '^[2-9][0-9]{9}$') { $phone = '+1' + $phone }
+        elseif ($phone -match '^1[2-9][0-9]{9}$') { $phone = '+' + $phone }
+        if ($phone -match '^\+[1-9][0-9]{7,14}$' -and $phone -ne $Other) { return $phone }
+        Write-Host 'Enter the full phone number. A US number can be entered as 10 digits.'
+    } while ($true)
+}
+
+Write-Host 'Start only after the Sinch free test number is active. Setup does not order a number, add funds or place a call.'
+try {
+    $env:NEXUS_SINCH_OWNER = Read-Phone 'Your verified cell' ''
+    $env:NEXUS_SINCH_NUMBER = Read-Phone 'Your free Sinch test number' $env:NEXUS_SINCH_OWNER
+    $env:SINCH_SERVICE_KEY = Read-Value 'Voice service ID or key from Configure call behaviour' '^[\w-]{8,100}$'
+    $env:SINCH_SERVICE_SECRET = Read-Value 'Voice service webhook secret' '^[A-Za-z0-9+/]{22,128}={0,2}$' -Hidden
+    $env:SINCH_PROJECT_ID = Read-Value 'Project ID from Project settings' '^[a-fA-F0-9-]{36}$'
+    $env:SINCH_ACCESS_KEY_ID = Read-Value 'Project access key ID' '^[\w-]{8,128}$'
+    $env:SINCH_ACCESS_KEY_SECRET = Read-Value 'Project access key secret' '^[\w+/=\-]{12,256}$' -Hidden
+    $env:NEXUS_SINCH_MODEL = $model.name
+    & node.exe (Join-Path $PSScriptRoot 'start-nexus-sinch-trial.mjs') $connector
+    if ($LASTEXITCODE) { throw 'The Sinch trial setup did not start. See the message above.' }
+} finally {
+    foreach ($key in @('NEXUS_SINCH_OWNER','NEXUS_SINCH_NUMBER','SINCH_SERVICE_KEY','SINCH_SERVICE_SECRET',
+        'SINCH_PROJECT_ID','SINCH_ACCESS_KEY_ID','SINCH_ACCESS_KEY_SECRET','NEXUS_SINCH_MODEL')) {
+        Remove-Item -LiteralPath ('Env:' + $key) -ErrorAction SilentlyContinue
+    }
+}

@@ -12,7 +12,7 @@ const hangup = (callName) => ({ command: "hangup", callName });
 const bridge = { command: "bridgeCall", bridgeName: "nexus-bridge" };
 
 export function createSinchTrial({ owner, number, origin, serviceKey, serviceSecret, model }, {
-  voice = localPhoneVoice(model), clock = Date.now,
+  voice = localPhoneVoice(model), clock = Date.now, acceptIncoming = () => true,
 } = {}) {
   if (!phonePattern.test(owner) || !phonePattern.test(number) || owner === number)
     throw Error("Set two distinct international-format phone numbers.");
@@ -53,13 +53,14 @@ export function createSinchTrial({ owner, number, origin, serviceKey, serviceSec
     outboundHold = clock() + 65_000;
     return { commands: [{
       command: "dial", callName: "owner-cell", from: phone(number), to: phone(owner),
-      dialTimeoutDurationSeconds: 25,
+      dialTimeoutDurationSeconds: 25, maxCallDurationSeconds: 120,
       events: { onAnswer: [bridge, relayDial(tag, "owner-cell")], onHangup: [hangup("nexus-relay")] },
     }] };
   }
 
   const server = createServer({ maxHeaderSize: 8192, headersTimeout: 5000, requestTimeout: 8000 }, async (req, res) => {
     if (req.url !== webhookPath) return res.writeHead(404).end();
+    res.setHeader("X-Nexus-Sinch", "callback");
     if (req.method !== "POST") return res.writeHead(405).end();
     const timestamp = req.headers["x-timestamp"];
     const auth = Buffer.from(req.headers.authorization || "");
@@ -99,7 +100,13 @@ export function createSinchTrial({ owner, number, origin, serviceKey, serviceSec
     if (!prior && inboundCalls.size >= 128) return res.writeHead(503).end();
     const tag = prior?.tag ?? reserve(35_000);
     if (!tag) return res.writeHead(409).end();
-    if (!prior) inboundCalls.set(callId, { tag, until: clock() + 240_000 });
+    if (!prior) {
+      if (!acceptIncoming()) {
+        pending.delete(tag);
+        return res.writeHead(403).end();
+      }
+      inboundCalls.set(callId, { tag, until: clock() + 240_000 });
+    }
     return res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify({
       callName: "owner-cell", commands: [{ command: "answer" }, bridge, relayDial(tag, "owner-cell")],
       events: { onHangup: [hangup("nexus-relay")] },
@@ -161,6 +168,7 @@ export function createSinchTrial({ owner, number, origin, serviceKey, serviceSec
       }
     });
   });
-  server.on("close", () => { session?.terminate(); relay.close(); });
-  return { server, prepareOutbound };
+  const closeRelay = () => { session?.terminate(); relay.close(); };
+  server.on("close", closeRelay);
+  return { server, prepareOutbound, closeRelay };
 }
