@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -22,9 +22,9 @@ test('online backup retains committed WAL receipts and duplicate handling after 
   const env = { GULF_WING_COMPANY_ID: companyId, GULF_WING_INTEGRATION_KEY: key };
   const live = createGulfWingReceiver({ env, dataDir: inbox });
 
-  function run(action, filename) {
+  function run(action, filename, dataDir = inbox) {
     return spawnSync(process.execPath, [cli, action, filename], {
-      encoding: 'utf8', timeout: 15000, env: { ...process.env, GW_SYNC_DATA_DIR: inbox },
+      encoding: 'utf8', timeout: 15000, env: { ...process.env, GW_SYNC_DATA_DIR: dataDir },
     });
   }
 
@@ -88,6 +88,45 @@ test('online backup retains committed WAL receipts and duplicate handling after 
         .all().map(row => row.event_id), ['first', 'in-wal']);
     } finally {
       snapshot.close();
+    }
+
+    // SQLite integrity alone still passes if a receipt's replay digest or
+    // indexed identifier disagrees with the stored event.
+    for (const [label, edit] of [
+      ['digest', db => db.prepare('UPDATE gulf_wing_events SET digest = ? WHERE event_id = ?')
+        .run('0'.repeat(64), 'in-wal')],
+      ['row-id', db => db.prepare('UPDATE gulf_wing_events SET event_id = ? WHERE event_id = ?')
+        .run('mismatched-id', 'in-wal')],
+      ['payload', db => {
+        const row = db.prepare('SELECT payload FROM gulf_wing_events WHERE event_id = ?').get('in-wal');
+        const payload = JSON.stringify({ ...JSON.parse(row.payload), privateNote: 'synthetic test data' });
+        const digest = createHash('sha256').update(payload).digest('hex');
+        db.prepare('UPDATE gulf_wing_events SET payload = ?, digest = ? WHERE event_id = ?')
+          .run(payload, digest, 'in-wal');
+      }],
+    ]) {
+      const suspect = path.join(root, label + '.sqlite');
+      copyFileSync(archive, suspect);
+      const db = new DatabaseSync(suspect);
+      try {
+        edit(db);
+        assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+      } finally {
+        db.close();
+      }
+      const result = run('verify', suspect);
+      assert.equal(result.status, 1, label);
+      assert.match(result.stderr, /valid receipts/);
+      assert.doesNotMatch(result.stderr, /in-wal|mismatched-id|synthetic test data/);
+      assert.equal(result.stdout, '');
+      if (label === 'digest') {
+        const damaged = path.join(root, 'damaged-inbox');
+        const unpublished = path.join(root, 'unpublished.sqlite');
+        mkdirSync(damaged);
+        copyFileSync(suspect, path.join(damaged, INBOX_FILENAME));
+        assert.equal(run('backup', unpublished, damaged).status, 1);
+        assert.equal(existsSync(unpublished), false);
+      }
     }
 
     const corrupt = path.join(root, 'corrupt.sqlite');

@@ -25,7 +25,7 @@ Configure these in that service's secure environment settings:
 
 After the actual public URL exists, configure the Gulf Wing application host with `NEXUS_URL` equal to that exact HTTPS origin, plus matching `NEXUS_COMPANY_ID` and `NEXUS_INTEGRATION_KEY`. Do not use a repository URL, localhost, signed-in Controller cookie or pairing code.
 
-Use an isolated sender or confirm its queue contains only approved synthetic events before using **Integrations → Verify and sync**. Confirm the event ID in the intended inbox using `node scripts/gulf-wing-inbox.mjs` on the service host and **Read employee app inbox** in laptop Nexus. Check the same event ID after a receiver restart and verify that retransmission yields one receipt. Verify key revocation before enabling real business delivery.
+Use an isolated sender or confirm its queue contains only approved synthetic events before using **Integrations → Verify and sync**. Confirm the event ID in the intended inbox using `node scripts/gulf-wing-inbox.mjs --event-id evt_example` with the actual receipt ID on the service host and **Read employee app inbox** in laptop Nexus. Check the same event ID after a receiver restart and verify that retransmission yields one receipt. Verify key revocation before enabling real business delivery.
 
 ## Back up and rehearse recovery
 
@@ -36,7 +36,7 @@ node scripts/gulf-wing-inbox-backup.mjs backup /private/backups/gulf-wing-inbox-
 node scripts/gulf-wing-inbox-backup.mjs verify /private/backups/gulf-wing-inbox-2026-11-30.sqlite
 ```
 
-The command uses SQLite's online backup API so committed receipts in the write-ahead log (WAL) are captured even while the receiver is running. It validates the standalone SQLite file and expected inbox columns, then publishes it only if the destination is new. The command needs filesystem access to the inbox and backup directory. It uses no service keys and prints no receipt data.
+The command uses SQLite's online backup API so committed receipts in the write-ahead log (WAL) are captured even while the receiver is running. It checks SQLite integrity and validates each stored receipt against its lookup keys, allowed fields, and replay digest before publishing to a new destination. The same checks run when verifying an archive. The command needs filesystem access to the inbox and backup directory. It uses no service keys and prints no receipt data.
 
 Store a private copy off the receiver disk. To rehearse recovery, verify the archive and copy it into a fresh private directory with the name `gulf-wing-integration.sqlite`. Point an isolated receiver or the inbox inspection command at that directory. Reconcile a known synthetic receipt ID with the sender, then replay the same synthetic event against the isolated receiver and confirm it reports a duplicate. Keep the live database and its WAL files intact during the rehearsal. Backup scheduling, off-disk retention and provider restore acceptance are separate deployment steps.
 

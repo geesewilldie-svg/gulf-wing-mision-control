@@ -1,9 +1,10 @@
 import {
   chmodSync, linkSync, lstatSync, mkdtempSync, realpathSync, rmSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
-import { INBOX_FILENAME } from '../lib/server/gulf-wing-integration.ts';
+import { INBOX_FILENAME, projectGulfWingInboxEvent } from '../lib/server/gulf-wing-integration.ts';
 
 function requireRegularFile(filename) {
   if (!lstatSync(filename).isFile()) throw new Error('Expected a regular file');
@@ -20,9 +21,21 @@ function verify(filename) {
     if (checks.length !== 1 || checks[0].integrity_check !== 'ok') {
       throw new Error('SQLite integrity check failed');
     }
-    db.prepare(
-      'SELECT company_id, event_id, digest, payload, received_at FROM gulf_wing_events LIMIT 1',
-    ).get();
+    const receipts = db.prepare(
+      'SELECT company_id, event_id, digest, payload, received_at FROM gulf_wing_events',
+    );
+    for (const row of receipts.iterate()) {
+      const { receivedAt: _receivedAt, ...event } = projectGulfWingInboxEvent(
+        { ...JSON.parse(row.payload), receivedAt: row.received_at }, row.company_id,
+      );
+      // Check the stored lookup keys and canonical bytes used to deduplicate
+      // replays, not just whether SQLite can read the database.
+      if (event.eventId !== row.event_id ||
+          JSON.stringify(event) !== row.payload ||
+          createHash('sha256').update(row.payload).digest('hex') !== row.digest) {
+        throw new Error('Inbox receipt verification failed');
+      }
+    }
   } finally {
     db.close();
   }
@@ -78,7 +91,7 @@ if (!['backup', 'verify'].includes(action) || !filename || extraArgs.length) {
       ? 'Backup destination already exists.'
       : action === 'backup'
         ? 'Inbox backup failed. Check the source database and the private destination outside the inbox directory.'
-        : 'Inbox backup verification failed. Expected a readable, standalone inbox database.');
+        : 'Inbox backup verification failed. Expected a standalone inbox database with valid receipts.');
     process.exitCode = 1;
   }
 }
