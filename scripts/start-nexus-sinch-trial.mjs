@@ -47,7 +47,7 @@ async function run() {
     NEXUS_SINCH_NUMBER: number, NEXUS_SINCH_MODEL: model } = process.env;
   for (const key of ["SINCH_ACCESS_KEY_SECRET", "SINCH_SERVICE_SECRET"]) delete process.env[key];
   if (!/^[0-9a-f-]{36}$/i.test(project || "") || !/^[\w-]{8,128}$/.test(accessId || "") ||
-      !/^[A-Za-z\d+/=_-]{12,256}$/.test(accessSecret || "")) throw Error("Provide the Sinch project and project access credentials.");
+      !/^[\x21-\x7E]{1,512}$/.test(accessSecret || "")) throw Error("Provide the Sinch project and project access credentials.");
   if (!/^[\w][\w.:/-]{0,119}$/.test(model || "")) throw Error("Provide an installed local Ollama chat model.");
 
   let gateway;

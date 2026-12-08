@@ -1,6 +1,6 @@
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup - Automatic Secret'
+$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup - Updated'
 $root = Split-Path -Parent $PSScriptRoot
 $connector = Join-Path $root '.gulf-wing\phone-trial-tools\cloudflared.exe'
 $hash = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba'
@@ -67,7 +67,7 @@ try {
     $env:SINCH_SERVICE_KEY = Read-Value 'Voice service ID or key from Configure call behaviour' '^[\w-]{8,100}$'
     $env:SINCH_PROJECT_ID = Read-Value 'Project ID from Project settings' '^[a-fA-F0-9-]{36}$'
     $env:SINCH_ACCESS_KEY_ID = Read-Value 'Project access key ID' '^[\w-]{8,128}$'
-    $env:SINCH_ACCESS_KEY_SECRET = Read-Value 'Project access key secret' '^[\w+/=\-]{12,256}$' -Hidden
+    $env:SINCH_ACCESS_KEY_SECRET = Read-Value 'Project access key secret' '^[\x21-\x7E]{1,512}$' -Hidden
     $env:SINCH_SERVICE_SECRET = Get-VoiceServiceSecret $env:SINCH_PROJECT_ID $env:SINCH_SERVICE_KEY `
         $env:SINCH_ACCESS_KEY_ID $env:SINCH_ACCESS_KEY_SECRET
     Write-Host 'Verified the selected Voice service and retrieved its signing secret privately.'
