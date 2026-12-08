@@ -6,6 +6,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import { configureSinchWebhook, createSinchTrial } from "./nexus-sinch-trial.mjs";
 
 const path = "/voice/sinch";
+const retryDelays = [120_000, 180_000];
 
 async function waitForOrigin(connector, signal) {
   let output = "";
@@ -18,11 +19,40 @@ async function waitForOrigin(connector, signal) {
       if (result) return result[0];
       await wait(1000, null, { signal }).catch(() => {});
     }
-    if (/\b429\b|too many requests/i.test(output)) throw Error("Cloudflare is rate-limiting temporary addresses. Wait a few minutes and retry.");
+    if (/\b429\b|too many requests/i.test(output)) {
+      const error = Error("Cloudflare is still rate-limiting temporary addresses.");
+      error.code = "QUICK_TUNNEL_RATE_LIMIT";
+      throw error;
+    }
     throw Error("Cloudflare did not issue a temporary address.");
   } finally {
     connector.stdout.off("data", capture).resume();
     connector.stderr.off("data", capture).resume();
+  }
+}
+
+async function openConnector(executable, port, env, stop) {
+  for (let attempt = 0; ; attempt++) {
+    if (stop.aborted) throw Error("Sinch setup was stopped.");
+    const connector = spawn(executable, ["--no-autoupdate", "tunnel", "--protocol", "http2",
+      "--url", `http://127.0.0.1:${port}`], { env, windowsHide: true });
+    const closed = new AbortController();
+    const onClosed = () => closed.abort();
+    connector.once("error", onClosed);
+    connector.once("close", onClosed);
+    try {
+      const signal = AbortSignal.any([stop, closed.signal]);
+      const origin = await waitForOrigin(connector, signal);
+      if (signal.aborted) throw Error("The temporary tunnel closed during startup.");
+      return { connector, origin };
+    } catch (error) {
+      if (!closed.signal.aborted) connector.kill();
+      if (stop.aborted) throw Error("Sinch setup was stopped.");
+      const delay = retryDelays[attempt];
+      if (error.code !== "QUICK_TUNNEL_RATE_LIMIT" || !delay) throw error;
+      console.log(`Cloudflare limited new addresses. Waiting ${delay / 1000} seconds before retrying. Keep this window open.`);
+      await wait(delay, null, { signal: stop });
+    }
   }
 }
 
@@ -65,18 +95,19 @@ async function run() {
   front.listen(0, "127.0.0.1");
   await once(front, "listening");
   const connectorEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => /^(systemroot|windir|path|temp|tmp)$/i.test(key)));
-  const connector = spawn(executable, ["--no-autoupdate", "tunnel", "--protocol", "http2",
-    "--url", `http://127.0.0.1:${front.address().port}`], { env: connectorEnv, windowsHide: true });
   const stop = new AbortController();
   const stopNow = () => stop.abort();
-  connector.once("error", stopNow);
-  connector.once("close", stopNow);
   process.once("SIGINT", stopNow);
   process.once("SIGTERM", stopNow);
+  let connector;
   let terminal;
   let deadline;
   try {
-    const origin = await waitForOrigin(connector, stop.signal);
+    const opened = await openConnector(executable, front.address().port, connectorEnv, stop.signal);
+    connector = opened.connector;
+    const { origin } = opened;
+    connector.once("error", stopNow);
+    connector.once("close", stopNow);
     gateway = createSinchTrial({ owner, number, origin, serviceKey, serviceSecret, model }, {
       acceptIncoming() {
         if (!allowIncoming || incomingUsed) return false;
@@ -132,7 +163,7 @@ async function run() {
   } finally {
     clearTimeout(deadline);
     terminal?.close();
-    connector.kill();
+    connector?.kill();
     gateway?.closeRelay();
     front.closeAllConnections();
     front.close();
