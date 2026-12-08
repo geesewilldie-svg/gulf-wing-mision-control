@@ -1,6 +1,6 @@
 param([switch]$CheckOnly)
 $ErrorActionPreference = 'Stop'
-$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup - Find Voice Service'
+$Host.UI.RawUI.WindowTitle = 'Nexus Sinch Trial Setup - Voice v2 Lookup'
 $root = Split-Path -Parent $PSScriptRoot
 $connector = Join-Path $root '.gulf-wing\phone-trial-tools\cloudflared.exe'
 $hash = 'd0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba'
@@ -71,7 +71,7 @@ function Get-VoiceServiceSecret([string]$Project, [string]$Service, [string]$Tok
     } catch {
         $status = 'unavailable'
         if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
-        if ($status -eq 404) { return }
+        if ($status -in @(400, 404)) { return }
         throw ('The project key was accepted, but the Voice service lookup returned HTTP ' + $status + '.')
     }
     if ($record.serviceId -ne $Service -or $record.projectId -ne $Project -or
@@ -84,6 +84,16 @@ function Get-VoiceServiceSecret([string]$Project, [string]$Service, [string]$Tok
 function Get-SinchServiceForNumber([string]$Project, [string]$Number, [string]$Token) {
     $headers = @{ Authorization = 'Bearer ' + $Token }
     $idPattern = '^[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$'
+    $serviceUri = 'https://voice.api.sinch.com/v2/projects/' + $Project + '/services'
+    try {
+        $listed = Invoke-RestMethod -Uri $serviceUri -Method Get -Headers $headers -MaximumRedirection 0 -TimeoutSec 12
+    } catch {
+        $status = 'unavailable'
+        if ($_.Exception.Response) { $status = [int]$_.Exception.Response.StatusCode }
+        Write-Host ('Could not list Voice API v2 services in this project. HTTP status ' + $status + '.')
+    }
+    $services = @($listed.services | Where-Object { $_.serviceId -match $idPattern -and $_.projectId -eq $Project })
+    if (!$services.Count) { return }
     $numberUri = 'https://numbers.api.sinch.com/v1/projects/' + $Project + '/activeNumbers/' + [Uri]::EscapeDataString($Number)
     try {
         $active = Invoke-RestMethod -Uri $numberUri -Method Get -Headers $headers -MaximumRedirection 0 -TimeoutSec 12
@@ -92,22 +102,16 @@ function Get-SinchServiceForNumber([string]$Project, [string]$Number, [string]$T
     }
     if ($active.phoneNumber -eq $Number -and $active.voiceConfiguration.type -notin @('FAX','EST')) {
         foreach ($id in @($active.voiceConfiguration.serviceId, $active.voiceConfiguration.appId) | Select-Object -Unique) {
-            if ($id -match $idPattern) {
+            if ($id -in $services.serviceId) {
                 $secret = Get-VoiceServiceSecret $Project $id $Token
                 if ($secret) { return @{ Id = $id; Secret = $secret } }
             }
         }
     }
 
-    $defaultUri = 'https://voice.api.sinch.com/v2/projects/' + $Project + '/services?isDefault=true'
-    try {
-        $services = Invoke-RestMethod -Uri $defaultUri -Method Get -Headers $headers -MaximumRedirection 0 -TimeoutSec 12
-    } catch {
-        Write-Host 'Could not list the default Voice service in this project.'
-    }
-    $default = @($services.services | Where-Object { $_.isDefault -eq $true -and $_.serviceId -match $idPattern -and $_.projectId -eq $Project })
+    $default = @($services | Where-Object { $_.isDefault -eq $true })
     if ($default.Count -eq 1) {
-        $answer = Read-Host 'Is your free number assigned to this project''s default Programmable Voice service? Type yes to use it'
+        $answer = Read-Host 'Is your free number assigned to this project''s default Voice API v2 service? Type yes to use it'
         if ($answer -eq 'yes') {
             $secret = Get-VoiceServiceSecret $Project $default[0].serviceId $Token
             if ($secret) { return @{ Id = $default[0].serviceId; Secret = $secret } }
@@ -133,7 +137,7 @@ try {
         do {
             $id = Read-Value 'Voice service ID from the same Sinch project' $idPattern
             $secret = Get-VoiceServiceSecret $env:SINCH_PROJECT_ID $id $env:SINCH_ACCESS_TOKEN
-            if (!$secret) { Write-Host 'Sinch did not find that Voice service in this project. Check the service ID and try again.' }
+            if (!$secret) { Write-Host 'Sinch did not recognize that ID as a Voice API v2 service in this project. Check Voice Services and try again.' }
         } until ($secret)
         $service = @{ Id = $id; Secret = $secret }
     }
