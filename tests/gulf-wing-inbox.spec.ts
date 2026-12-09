@@ -251,7 +251,7 @@ test("Co-hosting inbox is explicit, readable and clears stale receipts after fai
   await page.route("**/api/sync/business/inbox", (route) => {
     calls++;
     return route.fulfill(
-      calls === 1
+      calls !== 2
         ? {
             json: {
               companyId: event.companyId,
@@ -279,11 +279,18 @@ test("Co-hosting inbox is explicit, readable and clears stale receipts after fai
   await panel.screenshot({
     path: `artifacts/gulf-wing-inbox/${info.project.name}.png`,
   });
+  const filter = panel.getByRole("searchbox", { name: "Find by job or event ID" });
+  await filter.fill(event.eventId);
   await panel.getByRole("button", { name: "Read employee app inbox" }).click();
   await expect(panel.getByRole("alert")).toHaveText("Cloud inbox unavailable");
   await expect(panel.getByText("job.approved", { exact: true })).toHaveCount(0);
-  await panel.getByRole("button", { name: "Clear inbox view" }).click();
+  await panel.getByRole("button", { name: "Read employee app inbox" }).click();
+  await expect(filter).toHaveValue(event.eventId);
+  await expect(panel.getByText("job.approved", { exact: true })).toBeVisible();
   await expect(panel.getByRole("alert")).toHaveCount(0);
+  await panel.getByRole("button", { name: "Clear inbox view" }).click();
+  await panel.getByRole("button", { name: "Read employee app inbox" }).click();
+  await expect(filter).toHaveValue("");
 });
 
 test("a signed job receipt reaches the searchable Co-hosting inbox exactly once", async ({
@@ -327,6 +334,10 @@ test("a signed job receipt reaches the searchable Co-hosting inbox exactly once"
   await expect(second).toBeVisible();
   await filter.fill("  " + eventId.toUpperCase() + "  ");
   await expect(receipt).toBeVisible();
+  await expect(second).toHaveCount(0);
+  await panel.getByRole("button", { name: "Read employee app inbox" }).click();
+  await expect(filter).toHaveValue("  " + eventId.toUpperCase() + "  ");
+  await expect(receipt).toHaveCount(1);
   await expect(second).toHaveCount(0);
   const box = await filter.boundingBox();
   expect(box!.height).toBeGreaterThanOrEqual(44);

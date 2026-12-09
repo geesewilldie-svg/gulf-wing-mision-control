@@ -28,8 +28,11 @@ export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
   }, [disabled]);
   useEffect(() => () => pending.current?.abort(), []);
   async function read() {
-    if (disabled || busy) return;
-    clear();
+    if (disabled || pending.current) return;
+    // Keep the operator's filter when requesting a fresh snapshot, but do
+    // not leave old receipts visible while verification is pending or fails.
+    setInbox(null);
+    setError("");
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
@@ -61,14 +64,15 @@ export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
       <p>
         Review the latest 200 received job events. The employee app owns the job
         records; these historical receipts do not change assignments or verify
-        current job status.
+        current job status. Reading again keeps your filter; clearing the
+        inbox view resets it.
       </p>
       <div className="nexus-actions">
         <button disabled={disabled || busy} onClick={read}>
           {busy ? "Reading inbox…" : "Read employee app inbox"}
         </button>
         <button
-          disabled={disabled || (!inbox && !busy && !error)}
+          disabled={disabled || (!inbox && !busy && !error && !query)}
           onClick={clear}
         >
           Clear inbox view
