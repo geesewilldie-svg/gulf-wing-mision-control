@@ -1,0 +1,38 @@
+.command {
+  --space: var(--nexus-space-4, 16px);
+  display: grid;
+  gap: var(--nexus-space-6, 24px);
+  border: 1px solid #25435b;
+  border-radius: 14px;
+  padding: var(--nexus-space-6, 24px);
+  margin-block: var(--nexus-space-6, 24px);
+  min-width: 0;
+  background: #081322;
+  color: #e6eef6;
+  overflow-wrap: anywhere;
+}
+.command h3, .command h4 { margin: 0 0 12px; color: #e6eef6; }
+.command p { margin: 0 0 12px; line-height: 1.5; color: #c0cad5; }
+.command .kicker { color: #00bfff; font-size: 12px; letter-spacing: .1em; }
+.command .notice { border-left: 2px solid #00bfff; padding: 12px; background: #101f30; }
+.tabs, .grid { display: grid; gap: var(--space); grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin-block: var(--space); }
+.tabs { gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+.command button, .command a { min-height: 44px; border-radius: 8px; overflow-wrap: anywhere; white-space: normal; }
+.command button { background: #101f30; border: 1px solid #36526c; color: #e6eef6; padding: 12px; text-align: left; cursor: pointer; }
+.command button[aria-pressed="true"] { background: #16405b; border-color: #00bfff; color: #d9f5ff; }
+.command button:disabled { opacity: .5; cursor: not-allowed; }
+.command button:focus-visible, .command a:focus-visible { outline: 2px solid #00bfff; outline-offset: 3px; }
+.command a { color: #8cddff; }
+.card { display: grid; gap: 8px; align-content: start; min-width: 0; padding: var(--space); border: 1px solid #294458; border-radius: 10px; background: #101f30; color: #e6eef6; text-align: left; text-decoration: none; }
+.card h4, .card p { margin: 0; }
+.card small { color: #c0cad5; }
+.number { color: #00bfff; font-size: 1.75rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+.actions > button { flex: 1 1 140px; min-width: 0; }
+.exceptions { display: grid; gap: 8px; padding-left: 16px; }
+@media (max-width: 700px) {
+  .command { padding: 16px; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

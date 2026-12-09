@@ -141,7 +141,7 @@ export default function Dashboard() {
     );
     log(`${task.agent}: ${task.title} → ${next}`);
   };
-  const icons = [Building2, Layers, Plane, Shield, Compass];
+  const icons = [Building2, Layers, Plane, Shield, Compass, Cpu, Layers, Compass];
   if (!ready)
     return (
       <main className="loading-workspace" role="status">

@@ -4,6 +4,9 @@ export const operatingVentures = [
   ventures[2],
   ventures[3],
   ventures[4],
+  ventures[5],
+  ventures[6],
+  ventures[7],
 ] as const;
 export type OperatingVenture = (typeof operatingVentures)[number];
 export const recordStatuses = [
@@ -25,6 +28,94 @@ export type OperatingRecord = {
   checks: { label: string; done: boolean }[];
 };
 export type Operations = { revision: number; records: OperatingRecord[] };
+// Shared enterprise review categories. These are planning records, not verified approvals.
+export const enterpriseDepartments = [
+  [
+    "Executive management",
+    "Governance decision",
+    "Strategy, objectives and executive priorities"
+  ],
+  [
+    "Finance & treasury",
+    "Finance review",
+    "Cash, budgets, liabilities and capital allocation"
+  ],
+  [
+    "Legal & compliance",
+    "Compliance review",
+    "Entity records, contracts, insurance and filing deadlines"
+  ],
+  [
+    "Human resources",
+    "Workforce review",
+    "Recruiting, onboarding, training and staffing"
+  ],
+  [
+    "Operations",
+    "Operations review",
+    "Schedules, productivity, service delivery and exceptions"
+  ],
+  [
+    "Sales",
+    "Sales review",
+    "Leads, proposals and revenue opportunities"
+  ],
+  [
+    "Marketing",
+    "Marketing review",
+    "Campaigns, websites and acquisition performance"
+  ],
+  [
+    "Customer relations",
+    "Customer review",
+    "Retention, feedback and complaint resolution"
+  ],
+  [
+    "Procurement",
+    "Procurement review",
+    "Vendor, supplies and equipment decisions"
+  ],
+  [
+    "Technology",
+    "Technology review",
+    "Product development, infrastructure and cybersecurity"
+  ],
+  [
+    "Quality assurance",
+    "Quality review",
+    "Inspection standards and corrective action"
+  ],
+  [
+    "Expansion & strategy",
+    "Entity readiness",
+    "Market validation and launch readiness"
+  ],
+  [
+    "Investor relations",
+    "Investor review",
+    "Funding evidence, projections and reporting"
+  ],
+  [
+    "Risk management",
+    "Risk review",
+    "Operational, financial, legal and security risks"
+  ]
+] as const;
+export const groupVentureDesks = operatingVentures.filter((venture) => venture !== "Future Ventures");
+
+export function summarizeEnterprise(data: Operations, today: string) {
+  const records = data.records.filter((r) => groupVentureDesks.includes(r.venture));
+  const open = records.filter((r) => !["Complete", "Archived"].includes(r.status));
+  return {
+    open: open.length,
+    blocked: open.filter((r) => r.status === "Blocked").length,
+    overdue: open.filter((r) => r.due !== "" && r.due < today).length,
+    reviews: open.reduce((count, r) => count + r.checks.filter((c) => !c.done).length, 0),
+    governance: open.filter((r) => r.venture === ventures[0] &&
+      ["Governance decision", "Compliance review", "Entity readiness", "Risk review", "Finance review", "Investor review"].includes(r.category)).length,
+    records: open,
+  };
+}
 export const ventureProfiles: Record<
   OperatingVenture,
   {
@@ -46,6 +137,9 @@ export const ventureProfiles: Record<
       "Finance review",
       "Shared resource",
       "Entity readiness",
+      ...enterpriseDepartments.map((department) => department[1]).filter(
+        (category) => !["Governance decision", "Finance review", "Entity readiness"].includes(category),
+      ),
     ],
     checks: [
       "Entity and authority evidence reviewed",
@@ -97,6 +191,30 @@ export const ventureProfiles: Record<
     ],
     source:
       "Security Operations Business Plan · core strategy and operating controls",
+  },
+  Technologies: {
+    code: "TECHNOLOGY / PRODUCT PORTFOLIO",
+    title: "Build. Verify. Release deliberately.",
+    description: "Track NEXUS Mission Control, Service Pro, Core and independent R&D product readiness without merging their operations.",
+    categories: ["Product milestone", "Release gate", "Security review", "Integration review", "IP / licensing", "Cost review", "Incident follow-up"],
+    checks: ["Existing working code and branch history preserved", "Test evidence and rollback plan reviewed", "Security, privacy and intellectual property reviewed", "Costs and deployment authorization documented"],
+    source: "Product readiness and release controls",
+  },
+  "Mobile Laundry": {
+    code: "LAUNDRY / SERVICE DESK",
+    title: "Every load accounted for.",
+    description: "Plan laundry services, linen inventory, pickup and delivery routes, equipment and customer commitments.",
+    categories: ["Launch readiness", "Linen inventory", "Pickup / delivery", "Equipment readiness", "Service contract", "Route profitability", "Quality review"],
+    checks: ["Service scope and linen counts confirmed", "Capacity, equipment and transport reviewed", "Insurance and customer agreements reviewed", "Costs and quality evidence recorded"],
+    source: "Laundry capacity and operating readiness review",
+  },
+  "Lawn & Landscape": {
+    code: "LANDSCAPE / SERVICE DESK",
+    title: "Reliable service. Clear scope.",
+    description: "Plan property care, crews, equipment, recurring contracts, estimates and route economics.",
+    categories: ["Launch readiness", "Property service", "Recurring contract", "Crew / route", "Equipment readiness", "Estimate review", "Quality review"],
+    checks: ["Property access and customer scope documented", "Personnel, equipment and site safety reviewed", "Applicable insurance and licensing reviewed", "Job costs and service acceptance recorded"],
+    source: "Landscape service readiness review",
   },
   "Future Ventures": {
     code: "VENTURES / INCUBATION",

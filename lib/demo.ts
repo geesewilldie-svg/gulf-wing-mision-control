@@ -4,6 +4,9 @@ export const ventures = [
   "Aviation",
   "Security Operations",
   "Future Ventures",
+  "Technologies",
+  "Mobile Laundry",
+  "Lawn & Landscape",
 ] as const;
 export const agents = [
   {

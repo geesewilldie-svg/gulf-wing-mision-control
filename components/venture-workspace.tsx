@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import EnterpriseCommand from "./enterprise-command";
 import { useEffect, useRef, useState } from "react";
 import {
   Download,
@@ -115,6 +116,7 @@ export default function VentureWorkspace({
   const [draft, setDraft] = useState<OperatingRecord | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("Open");
+  const [categoryFilter, setCategoryFilter] = useState("All");
   const [restore, setRestore] = useState<Operations | null>(null);
   const requestId = useRef(0);
   const allowed = operatingVentures.includes(venture as OperatingVenture);
@@ -123,6 +125,7 @@ export default function VentureWorkspace({
   useEffect(() => {
     setQuery("");
     setFilter("Open");
+    setCategoryFilter("All");
     setRestore(null);
   }, [venture]);
   useEffect(() => {
@@ -236,6 +239,7 @@ export default function VentureWorkspace({
         (filter === "Open"
           ? !["Complete", "Archived"].includes(r.status)
           : r.status === filter)) &&
+      (categoryFilter === "All" || r.category === categoryFilter) &&
       [r.title, r.owner, r.notes, r.category]
         .join(" ")
         .toLowerCase()
@@ -331,6 +335,24 @@ export default function VentureWorkspace({
       <p className="venture-message" aria-live="polite">
         {message}
       </p>
+      {current === operatingVentures[0] && (
+        <EnterpriseCommand
+          data={data}
+          today={today}
+          onSelect={onSelect}
+          canCreate={enabled && !busy && data !== null}
+          onCreate={(category) => {
+            if (!draft || window.confirm("Discard unsaved record edits?"))
+              setDraft({ ...newRecord(current), category });
+          }}
+          onReview={(category) => {
+            setQuery("");
+            setFilter("Open");
+            setCategoryFilter(category);
+            document.getElementById("operating-records")?.scrollIntoView({ block: "start" });
+          }}
+        />
+      )}
       {!data && (
         <p>
           No operating records loaded. Use Load venture records. These records
@@ -366,34 +388,6 @@ export default function VentureWorkspace({
               </strong>
             </div>
           </div>
-          {current === operatingVentures[0] && (
-            <div
-              className="portfolio-grid"
-              aria-label="Group portfolio overview"
-            >
-              {operatingVentures.slice(1).map((v) => (
-                <button key={v} onClick={() => onSelect(v)}>
-                  <span>{v}</span>
-                  <strong>
-                    {
-                      data.records.filter(
-                        (r) =>
-                          r.venture === v &&
-                          !["Complete", "Archived"].includes(r.status),
-                      ).length
-                    }{" "}
-                    open records
-                  </strong>
-                  <small>Open operating desk →</small>
-                </button>
-              ))}
-              <Link href="/nexus?section=cohosting">
-                <span>Co-hosting</span>
-                <strong>Customer operations</strong>
-                <small>Intake, estimates and jobs →</small>
-              </Link>
-            </div>
-          )}
           <div className="venture-controls">
             <label>
               Search operating records
@@ -402,6 +396,14 @@ export default function VentureWorkspace({
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Title, owner, category or notes"
               />
+            </label>
+            <label>
+              Record category
+              <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+                {["All", ...profile.categories].map((category) => (
+                  <option key={category}>{category}</option>
+                ))}
+              </select>
             </label>
             <label>
               Record status
@@ -415,7 +417,7 @@ export default function VentureWorkspace({
               </select>
             </label>
           </div>
-          <div className="operating-records">
+          <div className="operating-records" id="operating-records">
             {!visible.length && (
               <p>
                 No matching records. Add a record to start; no customer work or
@@ -630,7 +632,7 @@ export default function VentureWorkspace({
         <details className="venture-readiness">
           <summary>Restore private venture backup</summary>
           <p>
-            Restoring replaces all four venture desks. Export your current
+            Restoring replaces all saved venture desks. Export your current
             backup first. Co-hosting records and imported knowledge are separate
             and are not included.
           </p>
