@@ -101,7 +101,7 @@ export const enterpriseDepartments = [
     "Operational, financial, legal and security risks"
   ]
 ] as const;
-export const groupVentureDesks = operatingVentures.filter((venture) => venture !== "Future Ventures");
+export const groupVentureDesks: OperatingVenture[] = operatingVentures.filter((venture) => venture !== "Future Ventures");
 
 export function summarizeEnterprise(data: Operations, today: string) {
   const records = data.records.filter((r) => groupVentureDesks.includes(r.venture));
