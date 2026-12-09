@@ -1,5 +1,6 @@
 "use client";
 import ReaOfflineHistory from "./rea-offline-history";
+import NexusReaReconstruction from "./nexus-rea-reconstruction";
 import type { ReaOfflineHistory as OfflineHistory } from "@/lib/rea-offline-inspection";
 import ReaOfflineResult from "./rea-offline-result";
 import type { ReaOfflineInspection } from "@/lib/rea-offline-inspection";
@@ -460,6 +461,7 @@ export default function NexusAssistant({
               </p>
             )}
             {message && <p role="status">{message}</p>}
+            {!disabled && !conversationActive && <NexusReaReconstruction workspaceId={workspaceScope} />}
             {answer && (
               <article className="nexus-answer">
                 <h3>{answer.engine}</h3>
