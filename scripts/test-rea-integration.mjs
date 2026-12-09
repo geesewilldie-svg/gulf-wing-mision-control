@@ -6,6 +6,10 @@ import { spawnSync } from "node:child_process";
 import { reaTarget, reaRuntimeCompatible } from "./rea-target.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 try {
+  const args = process.argv.slice(2);
+  const preflightOnly = args.length === 1 && args[0] === "--preflight";
+  if (args.length && !preflightOnly)
+    throw Error("Usage: npm run test:rea:integration -- [--preflight]");
   const node = process.env.NEXUS_REA_TEST_NODE;
   const pkg = process.env.NEXUS_REA_TEST_PACKAGE;
   if (!node || !pkg || !path.isAbsolute(node) || !path.isAbsolute(pkg))
@@ -57,49 +61,63 @@ try {
         "Pinned REA protocol source verification failed. No REA process was started.",
       );
   }
-  console.log(
-    `Verified isolated runtime ${version.stdout.trim()} and pinned REA ${reaTarget.version}. Running catalog, owned-loopback and offline snapshot checks only.`,
-  );
-  const result = spawnSync(
-    process.execPath,
-    [
-      path.join(root, "node_modules/@playwright/test/cli.js"),
-      "test",
-      "tests/rea-protocol.spec.ts",
-      "tests/rea-owned-browser.spec.ts",
-      "tests/rea-offline-snapshot.spec.ts",
-      "--grep",
-      "pinned real REA process|real REA inspects only|real pinned REA inspects sanitized source",
-      "--reporter=json",
-    ],
-    {
-      cwd: root,
-      env: process.env,
-      encoding: "utf8",
-      timeout: 120000,
-      maxBuffer: 5000000,
-      stdio: ["ignore", "pipe", "inherit"],
-    },
-  );
-  const reports = path.join(root, "artifacts/rea-integration");
-  fs.mkdirSync(reports, { recursive: true });
-  const report = path.join(reports, `${randomUUID()}.json`);
-  fs.writeFileSync(report, result.stdout || "", { flag: "wx", mode: 0o600 });
-  if (result.status !== 0)
-    throw Error(`Real REA tests failed or timed out. Report: ${report}`);
-  const stats = JSON.parse(result.stdout).stats;
-  if (
-    stats.expected !== 6 ||
-    stats.unexpected !== 0 ||
-    stats.skipped !== 0 ||
-    stats.flaky !== 0
-  )
-    throw Error(
-      `Expected six clean real-REA checks with no skips/retries. Report: ${report}`,
+  const { chromium } = await import("@playwright/test");
+  const browser = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || chromium.executablePath();
+  try {
+    if (!path.isAbsolute(browser) || !fs.statSync(browser).isFile())
+      throw Error("Expected an absolute executable path.");
+    fs.accessSync(browser, fs.constants.X_OK);
+  } catch {
+    throw Error("Test Chromium is unavailable. Install Playwright Chromium in the isolated checkout or configure its absolute executable path. No REA or Chromium process was started.");
+  }
+  if (preflightOnly) {
+    console.log(`Preflight passed: Node ${version.stdout.trim()}, pinned REA ${reaTarget.version}, and a test Chromium executable. No REA or Chromium process was started; acceptance tests have not run.`);
+  } else {
+    console.log(
+      `Verified isolated runtime ${version.stdout.trim()} and pinned REA ${reaTarget.version}. Running catalog, owned-loopback, offline snapshot and controller receipt checks only.`,
     );
-  console.log(
-    `Six real pinned-REA checks passed; no skips or flaky results. Report: ${report}`,
-  );
+    const result = spawnSync(
+      process.execPath,
+      [
+        path.join(root, "node_modules/@playwright/test/cli.js"),
+        "test",
+        "tests/rea-protocol.spec.ts",
+        "tests/rea-owned-browser.spec.ts",
+        "tests/rea-offline-snapshot.spec.ts",
+        "tests/nexus-rea-handoff.spec.ts",
+        "--grep",
+        "pinned real REA process|real REA inspects only|real pinned REA inspects sanitized source|real pinned REA returns a saved controller receipt",
+        "--reporter=json",
+      ],
+      {
+        cwd: root,
+        env: process.env,
+        encoding: "utf8",
+        timeout: 120000,
+        maxBuffer: 5000000,
+        stdio: ["ignore", "pipe", "inherit"],
+      },
+    );
+    const reports = path.join(root, "artifacts/rea-integration");
+    fs.mkdirSync(reports, { recursive: true });
+    const report = path.join(reports, `${randomUUID()}.json`);
+    fs.writeFileSync(report, result.stdout || "", { flag: "wx", mode: 0o600 });
+    if (result.status !== 0)
+      throw Error(`Real REA tests failed or timed out. Report: ${report}`);
+    const stats = JSON.parse(result.stdout).stats;
+    if (
+      stats.expected !== 8 ||
+      stats.unexpected !== 0 ||
+      stats.skipped !== 0 ||
+      stats.flaky !== 0
+    )
+      throw Error(
+        `Expected eight clean real-REA checks with no skips/retries. Report: ${report}`,
+      );
+    console.log(
+      `Eight real pinned-REA checks passed; no skips or flaky results. Report: ${report}`,
+    );
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
