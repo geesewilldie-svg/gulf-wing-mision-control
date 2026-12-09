@@ -1,0 +1,9 @@
+--- a/app/coordinator/boss.ts
++++ b/app/coordinator/boss.ts
+@@
+-    if ((m = t.match(/^write\s+(\S+?)\s*:\s*(.*)$/is))) return task(`Write ${m[1]}`, [{ intent: `Write ${m[1]}`, cap_id: 'fs.write', params: { path: m[1], content: m[2] } }]);
++    if ((m = t.match(/^write\s+(\S+?)\s*:\s+([\s\S]*)$/i))) return task(`Write ${m[1]}`, [{ intent: `Write ${m[1]}`, cap_id: 'fs.write', params: { path: m[1], content: m[2] } }]);
+
+# Tested against extracted JARVIS M1 archive on Windows Node 26.12.1.
+# node --test --test-name-pattern='write task completes only after an independent readback' tests/core.test.ts
+# Result: 1 passed, 0 failed. Other tests still require Windows portability fixes.
