@@ -56,3 +56,89 @@ test('dedicated HTTP inbox exposes no Controller routes and preserves signed ide
   assert.equal(read.status,200);assert.equal((await read.json()).events.length,1);
  }finally{if(server)await new Promise(resolve=>server.close(resolve));rmSync(dir,{recursive:true,force:true});}
 });
+
+test('a resubmitted turnover keeps all six receipts after restart and delivery retry', async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'gw-turnover-history-'));
+  const writeKey = randomBytes(32).toString('hex');
+  const readKey = randomBytes(32).toString('hex');
+  const companyId = 'fixture-cohosting';
+  const env = {
+    GULF_WING_COMPANY_ID: companyId,
+    GULF_WING_INTEGRATION_KEY: writeKey,
+    GULF_WING_INBOX_READ_KEY: readKey,
+    GW_SYNC_DATA_DIR: dir,
+  };
+  const statusTrail = [
+    'job.assigned', 'job.submitted', 'job.rework',
+    'job.assigned', 'job.submitted', 'job.approved',
+  ];
+  const submittedAt = Date.now();
+  const events = statusTrail.map((eventType, index) => ({
+    version: 1, companyId, eventId: 'fixture-turnover-' + (index + 1),
+    eventType, jobId: 'fixture-turnover', occurredAt: new Date(submittedAt - (statusTrail.length - index) * 1000).toISOString(),
+  }));
+
+  let server;
+  let base;
+  async function start() {
+    server = createReceiverServer({env});
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    base = 'http://127.0.0.1:' + server.address().port + '/api/integrations/gulf-wing';
+  }
+  async function stop() {
+    if (!server) return;
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    server = null;
+  }
+  const sign = (key, stamp, body) =>
+    createHmac('sha256', Buffer.from(key, 'hex')).update(stamp + '.' + body).digest('hex');
+
+  async function post(route, payload, key) {
+    const body = JSON.stringify(payload);
+    const stamp = String(Math.floor(Date.now() / 1000));
+    const response = await fetch(base + route, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json', 'x-gw-timestamp': stamp,
+        'x-gw-signature': sign(key, stamp, body),
+      },
+      body,
+    });
+    assert.equal(response.status, 200);
+    const reply = await response.text();
+    const replyStamp = response.headers.get('x-gw-timestamp');
+    assert.match(replyStamp, /^\d+$/);
+    assert.equal(response.headers.get('x-gw-signature'), sign(key, replyStamp, reply));
+    return JSON.parse(reply);
+  }
+
+  try {
+    await start();
+    for (const event of events) {
+      assert.deepEqual(await post('/events', event, writeKey), {
+        version: 1, companyId, eventId: event.eventId, accepted: true, duplicate: false,
+      });
+    }
+
+    await stop();
+    await start();
+    for (const event of [events[5], events[1]]) {
+      assert.deepEqual(await post('/events', event, writeKey), {
+        version: 1, companyId, eventId: event.eventId, accepted: true, duplicate: true,
+      });
+    }
+
+    const snapshot = await post('/inbox', {
+      version: 1, companyId, nonce: randomBytes(16).toString('hex'),
+    }, readKey);
+    assert.equal(snapshot.events.length, events.length);
+    const history = [...snapshot.events].sort((a, b) => a.occurredAt.localeCompare(b.occurredAt));
+    for (const [index, {receivedAt, ...event}] of history.entries()) {
+      assert.ok(Number.isFinite(Date.parse(receivedAt)));
+      assert.deepEqual(event, events[index]);
+    }
+  } finally {
+    try { await stop(); }
+    finally { rmSync(dir, {recursive: true, force: true}); }
+  }
+});
