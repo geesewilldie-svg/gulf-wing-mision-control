@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReaReconstructionJob } from '@/lib/nexus-ai/rea-reconstruction-contract';
 
 /** Public-source evidence capture UI. No autonomous code execution or deployment. */
@@ -10,10 +10,22 @@ export default function NexusReaReconstruction({ workspaceId = 'Personal' }: { w
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => {
+    const pending = controller.current;
+    controller.current = null;
+    pending?.abort();
+  }, []);
+
+  function cancelInspection() {
+    const pending = controller.current;
+    controller.current = null;
+    pending?.abort();
+    setBusy(false);
+  }
 
   async function inspect(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (controller.current) return;
     const abort = new AbortController();
     controller.current = abort;
     setBusy(true);
@@ -32,9 +44,9 @@ export default function NexusReaReconstruction({ workspaceId = 'Personal' }: { w
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Inspection failed');
-      if (!abort.signal.aborted) setJob(payload.job);
+      if (controller.current === abort && !abort.signal.aborted) setJob(payload.job);
     } catch (e) {
-      if (!abort.signal.aborted) setError(e instanceof Error ? e.message : 'Inspection failed');
+      if (controller.current === abort && !abort.signal.aborted) setError(e instanceof Error ? e.message : 'Inspection failed');
     } finally {
       if (controller.current === abort) { controller.current = null; setBusy(false); }
     }
@@ -46,9 +58,11 @@ export default function NexusReaReconstruction({ workspaceId = 'Personal' }: { w
       <p>Inspect one public webpage in an isolated, bounded session. No code generation or deployment.</p>
       <form onSubmit={inspect}>
         <label htmlFor="nexus-rea-target-url">Public website URL</label>
-        <input id="nexus-rea-target-url" type="url" required value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com" />
-        <button type="submit" disabled={busy}>{busy ? 'Inspecting…' : 'Inspect source'}</button>
-        {busy && <button type="button" onClick={() => controller.current?.abort()}>Cancel inspection</button>}
+        <input id="nexus-rea-target-url" type="url" required disabled={busy} value={url} onChange={e => setUrl(e.target.value)} placeholder="https://example.com" />
+        <div className="nexus-actions">
+          <button type="submit" disabled={busy}>{busy ? 'Inspecting…' : 'Inspect source'}</button>
+          {busy && <button type="button" onClick={cancelInspection}>Cancel inspection</button>}
+        </div>
       </form>
       {error && <p role="alert">{error}</p>}
       {job && <div role="status">

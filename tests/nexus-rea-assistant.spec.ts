@@ -64,3 +64,55 @@ test("the mounted assistant panel sends a one-page request and renders evidence"
   await expect(panel.getByRole("status")).toContainText("specifying");
   await expect(panel.getByRole("status")).toContainText("https://fixture.invalid/owned-page");
 });
+
+test("cancels the pending inspection and accepts a fresh request without stale evidence", async ({
+  page, context,
+}) => {
+  await fixtureRole(context);
+  let acceptOld!: () => void;
+  let finishOld!: () => void;
+  const oldHandled = new Promise<void>((resolve) => { finishOld = resolve; });
+  const oldResponse = new Promise<void>((resolve) => { acceptOld = resolve; });
+  const firstUrl = "https://fixture.invalid/first";
+  const secondUrl = "https://fixture.invalid/retry";
+  await page.route("**" + endpoint, async (route) => {
+    const request = route.request().postDataJSON();
+    const fulfill = () => route.fulfill({ json: { job: {
+      request, stage: "specifying",
+      evidence: [{ kind: "dom", artifactId: "fixture", sourceUrl: request.targetUrl }],
+    } } });
+    if (request.targetUrl === firstUrl) {
+      await oldResponse;
+      // A completed server response may race with the abort; it must not win.
+      await fulfill().catch(() => {});
+      finishOld();
+    } else {
+      expect(request.targetUrl).toBe(secondUrl);
+      await fulfill();
+    }
+  });
+  await page.goto("/nexus");
+  await openAssistant(page);
+  const panel = page.getByRole("region", { name: "NEXUS REA source inspection" });
+  const input = panel.getByLabel("Public website URL");
+  try {
+    await input.fill(firstUrl);
+    const firstRequest = page.waitForRequest((req) => req.url().endsWith(endpoint));
+    await panel.getByRole("button", { name: "Inspect source" }).click();
+    const started = await firstRequest;
+    await expect(input).toBeDisabled();
+    const aborted = page.waitForEvent("requestfailed", (req) => req === started);
+    await panel.getByRole("button", { name: "Cancel inspection" }).click();
+    await aborted;
+    await expect(input).toBeEnabled();
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+    await input.fill(secondUrl);
+    await panel.getByRole("button", { name: "Inspect source" }).click();
+    await expect(panel.getByRole("status")).toContainText(secondUrl);
+    acceptOld();
+    await oldHandled;
+    await expect(panel.getByRole("status")).not.toContainText(firstUrl);
+  } finally {
+    acceptOld();
+  }
+});
