@@ -20,7 +20,7 @@ export default function NexusReaReconstruction({ workspaceId = 'Personal' }: { w
     setJob(null);
     setError('');
     try {
-      const response = await fetch('/api/nexus-ai/rea/reconstruct', {
+      const response = await fetch('/api/sync/nexus/rea/reconstruct', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
