@@ -1,0 +1,21 @@
+--- a/tests/core.test.ts
++++ b/tests/core.test.ts
+@@
+-    { intent: 'long job', cap_id: 'shell.run', params: { argv: ['sleep', '30'], cwd: ws, timeoutMs: 60000 } }]);
++    { intent: 'long job', cap_id: 'shell.run', params: { argv: [process.execPath, '-e', 'setTimeout(() => {}, 30000)'], cwd: ws, timeoutMs: 60000 } }]);
+@@
+-  const id = task(app, ws, [{ intent: 'slow', cap_id: 'shell.run', params: { argv: ['sleep', '30'], cwd: ws, timeoutMs: 300 } }]);
++  const id = task(app, ws, [{ intent: 'slow', cap_id: 'shell.run', params: { argv: [process.execPath, '-e', 'setTimeout(() => {}, 30000)'], cwd: ws, timeoutMs: 300 } }]);
+@@
+-  const ok = await app.broker.execute((() => { const id = task(app, ws, []); app.engine.transition(id, 'running', 'engine'); return id; })(), null, 'shell.run', { argv: ['env'], cwd: ws });
++  const ok = await app.broker.execute((() => { const id = task(app, ws, []); app.engine.transition(id, 'running', 'engine'); return id; })(), null, 'shell.run', { argv: [process.execPath, '-e', 'console.log(JSON.stringify(process.env))'], cwd: ws });
+@@
+-  const id2 = task(app, ws, [{ intent: 'fail', cap_id: 'shell.run', params: { argv: ['false'], cwd: ws } }]);
++  const id2 = task(app, ws, [{ intent: 'fail', cap_id: 'shell.run', params: { argv: [process.execPath, '-e', 'process.exit(1)'], cwd: ws } }]);
+@@
+-  const id = task(app, ws, [{ intent: 'long', cap_id: 'shell.run', params: { argv: ['sleep', '30'], cwd: ws, timeoutMs: 60000 } }]);
++  const id = task(app, ws, [{ intent: 'long', cap_id: 'shell.run', params: { argv: [process.execPath, '-e', 'setTimeout(() => {}, 30000)'], cwd: ws, timeoutMs: 60000 } }]);
+
+# Apply alongside jarvis-m1-windows-drive-write.patch to JARVIS M1 source.
+# Windows Node 26.12.1: npm test => 72 tests, 72 pass, 0 fail.
+# Original ZIP preserved; no production deployment.
