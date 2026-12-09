@@ -58,7 +58,7 @@ try {
       );
   }
   console.log(
-    `Verified isolated runtime ${version.stdout.trim()} and pinned REA ${reaTarget.version}. Running catalog, owned-loopback and offline snapshot checks only.`,
+    `Verified isolated runtime ${version.stdout.trim()} and pinned REA ${reaTarget.version}. Running catalog, owned-loopback, offline snapshot and controller receipt checks only.`,
   );
   const result = spawnSync(
     process.execPath,
@@ -68,8 +68,9 @@ try {
       "tests/rea-protocol.spec.ts",
       "tests/rea-owned-browser.spec.ts",
       "tests/rea-offline-snapshot.spec.ts",
+      "tests/nexus-rea-handoff.spec.ts",
       "--grep",
-      "pinned real REA process|real REA inspects only|real pinned REA inspects sanitized source",
+      "pinned real REA process|real REA inspects only|real pinned REA inspects sanitized source|real pinned REA returns a saved controller receipt",
       "--reporter=json",
     ],
     {
@@ -89,16 +90,16 @@ try {
     throw Error(`Real REA tests failed or timed out. Report: ${report}`);
   const stats = JSON.parse(result.stdout).stats;
   if (
-    stats.expected !== 6 ||
+    stats.expected !== 8 ||
     stats.unexpected !== 0 ||
     stats.skipped !== 0 ||
     stats.flaky !== 0
   )
     throw Error(
-      `Expected six clean real-REA checks with no skips/retries. Report: ${report}`,
+      `Expected eight clean real-REA checks with no skips/retries. Report: ${report}`,
     );
   console.log(
-    `Six real pinned-REA checks passed; no skips or flaky results. Report: ${report}`,
+    `Eight real pinned-REA checks passed; no skips or flaky results. Report: ${report}`,
   );
 } catch (error) {
   console.error(error.message);
