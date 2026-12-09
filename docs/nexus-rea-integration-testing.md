@@ -21,3 +21,45 @@ The full related suite then passed all 64 desktop/phone checks with zero skips u
 Offline snapshot acceptance extension: the strict runner now additionally selects the real sanitized-source snapshot inspection in both projects. It requires exactly six clean results (catalog, fixed owned browser and offline snapshot for desktop/mobile), with zero skips/flaky results. The snapshot process uses disposable work/home/temp paths. Earlier four-result records remain historical evidence of the narrower gate.
 
 Controller handoff extension: the strict runner now covers an authenticated controller request returning evidence and saving a receipt with the real pinned REA process and disposable Chromium. It uses fixture HTML in place of public network retrieval. The expectation is eight clean results across the two projects. This verifies the isolated test host, not the operator’s installed runtime.
+
+## Windows acceptance handoff
+
+Use a fresh PowerShell session, a compatible trusted Node installation, and a new worktree. Do not reuse the running Nexus application's data or browser profile. From the existing Nexus Git checkout:
+
+```powershell
+git fetch origin codex/nexus-rea-controller-handoff
+if ($LASTEXITCODE -ne 0) { throw "Fetch failed" }
+$review = git rev-parse FETCH_HEAD
+$work = Join-Path $env:TEMP ("nexus-rea-review-" + [guid]::NewGuid().ToString("N"))
+git worktree add --detach $work $review
+if ($LASTEXITCODE -ne 0) { throw "Worktree setup failed" }
+Set-Location $work
+git rev-parse HEAD
+
+$stage = Join-Path $work ".rea-test-fixture"
+New-Item -ItemType Directory -Path $stage | Out-Null
+Copy-Item scripts/rea-runtime/package.json,scripts/rea-runtime/package-lock.json $stage
+$env:NEXUS_REA_TEST_NODE = (Get-Command node.exe -ErrorAction Stop).Source
+$env:NEXUS_REA_TEST_PACKAGE = Join-Path $stage "node_modules/rea-agents"
+$env:PLAYWRIGHT_BROWSERS_PATH = Join-Path $stage "browsers"
+Remove-Item Env:PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH -ErrorAction SilentlyContinue
+Remove-Item Env:GW_SYNC_TEST_ROOT -ErrorAction SilentlyContinue
+
+npm.cmd ci --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw "Nexus dependencies failed" }
+npm.cmd ci --prefix $stage --ignore-scripts --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw "Pinned REA staging failed" }
+npx.cmd playwright install chromium
+if ($LASTEXITCODE -ne 0) { throw "Test Chromium staging failed" }
+
+npm.cmd run test:rea:integration -- --preflight
+if ($LASTEXITCODE -ne 0) { throw "REA fixture preflight failed" }
+npm.cmd run build
+if ($LASTEXITCODE -ne 0) { throw "Nexus build failed" }
+npm.cmd run typecheck
+if ($LASTEXITCODE -ne 0) { throw "Nexus type check failed" }
+npm.cmd run test:rea:integration
+if ($LASTEXITCODE -ne 0) { throw "Windows REA acceptance failed" }
+```
+
+The preflight checks runtime compatibility, the pinned package and protocol hashes, and the test browser executable before starting REA or Chromium. Passing it is not Windows acceptance. The full gate uses loopback only. If it reports a port collision, leave the existing app alone and rerun from an isolated Windows environment with port 3000 free. Report the commit, Windows/Node versions and the eight passes (or exact failure) in draft PR #16. Do not upload raw artifacts or merge or deploy as part of this check.
