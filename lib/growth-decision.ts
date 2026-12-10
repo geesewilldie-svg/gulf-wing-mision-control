@@ -3,6 +3,8 @@ export type SourcedNumber = {
   value: number;
   basis: "operator-confirmed" | "estimate";
   source: string;
+  observedOn: string;
+  validThrough?: string;
 };
 
 export type GrowthScenario = {
@@ -11,6 +13,7 @@ export type GrowthScenario = {
   currency: string;
   unit: string;
   period: string;
+  reviewedOn: string;
   priceCents: SourcedNumber;
   variableCostCents: SourcedNumber;
   acquisitionSpendCents: SourcedNumber;
@@ -23,20 +26,35 @@ const fields = [
   "expectedOrders",
 ] as const;
 
+function isCalendarDate(value: string): boolean {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+}
+
 export function reviewGrowthScenario(input: GrowthScenario) {
   for (const label of [input.industry, input.channel, input.unit, input.period]) {
     if (!label?.trim()) throw new Error("A planning label is missing.");
   }
   if (!/^[A-Z]{3}$/.test(input.currency)) throw new Error("A currency code is required.");
-  for (const field of fields) {
+  if (!isCalendarDate(input.reviewedOn)) throw new Error("A valid review date is required.");
+  const evidence = fields.map(field => {
     const datum = input[field];
     if (!datum || !datum.source?.trim() ||
+        !isCalendarDate(datum.observedOn) || datum.observedOn > input.reviewedOn ||
+        (datum.validThrough !== undefined &&
+         (!isCalendarDate(datum.validThrough) || datum.validThrough < datum.observedOn)) ||
         !["operator-confirmed", "estimate"].includes(datum.basis) ||
         !Number.isSafeInteger(datum.value) || datum.value < 0 ||
         datum.value > (field.endsWith("Cents") ? 100_000_000 : 1_000_000)) {
       throw new Error(`Invalid or unsourced input: ${field}.`);
     }
-  }
+    return {
+      field, value: datum.value, basis: datum.basis, source: datum.source.trim(),
+      observedOn: datum.observedOn, validThrough: datum.validThrough ?? null,
+      expired: datum.validThrough !== undefined && datum.validThrough < input.reviewedOn,
+    };
+  });
 
   const unitContributionCents = input.priceCents.value - input.variableCostCents.value;
   const expectedOrders = input.expectedOrders.value;
@@ -46,7 +64,9 @@ export function reviewGrowthScenario(input: GrowthScenario) {
   const breakEvenOrders = unitContributionCents > 0 ? Math.ceil(spend / unitContributionCents) : null;
   const estimatedInputs = fields.filter(field => input[field].basis === "estimate");
   const unconfirmedBusinessInputs = estimatedInputs.filter(field => field !== "expectedOrders");
-  const decision = modeledOrders === 0 ? "no-modeled-sales"
+  const expiredInputs = evidence.filter(datum => datum.expired).map(datum => datum.field);
+  const decision = expiredInputs.length ? "refresh-evidence"
+    : modeledOrders === 0 ? "no-modeled-sales"
     : contributionCents <= 0 ? "not-viable-as-modeled"
     : unconfirmedBusinessInputs.length ? "confirm-business-inputs"
     : "candidate-for-owner-review";
@@ -54,6 +74,7 @@ export function reviewGrowthScenario(input: GrowthScenario) {
   return {
     decision, modeledOrders, unservedOrders: expectedOrders - modeledOrders,
     contributionCents, unitContributionCents, breakEvenOrders, estimatedInputs,
+    reviewedOn: input.reviewedOn, evidence, expiredInputs,
     externalActionsAllowed: false as const,
   };
 }

@@ -2,26 +2,32 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { reviewGrowthScenario } from "../lib/growth-decision.ts";
 
-const known = (value) => ({ value, basis: "operator-confirmed", source: "Synthetic operating worksheet" });
-const estimate = (value) => ({ value, basis: "estimate", source: "Synthetic scenario, not a demand claim" });
+const known = (value) => ({ value, basis: "operator-confirmed", source: "Synthetic operating worksheet", observedOn: "2026-12-08" });
+const estimate = (value) => ({ value, basis: "estimate", source: "Synthetic scenario, not a demand claim", observedOn: "2026-12-09" });
 const cohosting = {
   industry: "cohosting", channel: "property-manager referrals", currency: "USD",
-  unit: "turnover", period: "week", priceCents: known(20_000),
+  unit: "turnover", period: "week", reviewedOn: "2026-12-10", priceCents: known(20_000),
   variableCostCents: known(14_000), acquisitionSpendCents: known(6_000),
   capacity: known(4), expectedOrders: estimate(7),
 };
 const microgreens = {
   industry: "microgreens", channel: "chef samples", currency: "USD",
-  unit: "weekly order", period: "week", priceCents: known(1_200),
+  unit: "weekly order", period: "week", reviewedOn: "2026-12-10", priceCents: known(1_200),
   variableCostCents: known(800), acquisitionSpendCents: known(4_000),
   capacity: known(8), expectedOrders: estimate(18),
 };
 
 test("cohosting decision caps revenue at capacity and stays read-only", () => {
-  assert.deepEqual(reviewGrowthScenario(cohosting), {
+  const { evidence, ...result } = reviewGrowthScenario(cohosting);
+  assert.deepEqual(result, {
     decision: "candidate-for-owner-review", modeledOrders: 4, unservedOrders: 3,
     contributionCents: 18_000, unitContributionCents: 6_000, breakEvenOrders: 1,
-    estimatedInputs: ["expectedOrders"], externalActionsAllowed: false,
+    estimatedInputs: ["expectedOrders"], reviewedOn: "2026-12-10", expiredInputs: [], externalActionsAllowed: false,
+  });
+  assert.deepEqual(evidence.find(datum => datum.field === "expectedOrders"), {
+    field: "expectedOrders", value: 7, basis: "estimate",
+    source: "Synthetic scenario, not a demand claim", observedOn: "2026-12-09",
+    validThrough: null, expired: false,
   });
 });
 
@@ -54,4 +60,35 @@ test("missing evidence, invalid units, and unsafe values are rejected", () => {
   }
   assert.throws(() => reviewGrowthScenario({ ...cohosting, unit: " " }), /planning label/);
   assert.throws(() => reviewGrowthScenario({ ...cohosting, currency: "usd" }), /currency/);
+});
+
+test("expired capacity and expired demand block recommendations in either industry", () => {
+  for (const scenario of [cohosting, microgreens]) {
+    for (const field of ["capacity", "expectedOrders"]) {
+      const result = reviewGrowthScenario({
+        ...scenario, [field]: { ...scenario[field], validThrough: "2026-12-09" },
+      });
+      assert.equal(result.decision, "refresh-evidence");
+      assert.deepEqual(result.expiredInputs, [field]);
+      assert.equal(result.externalActionsAllowed, false);
+    }
+  }
+});
+
+test("evidence stays valid on its last day, and impossible or future dates are rejected", () => {
+  const price = cohosting.priceCents;
+  const onDeadline = reviewGrowthScenario({
+    ...cohosting, priceCents: { ...price, validThrough: "2026-12-10" },
+  });
+  assert.equal(onDeadline.decision, "candidate-for-owner-review");
+  for (const change of [
+    { observedOn: "2026-02-30" }, { observedOn: "2026-12-11" },
+    { observedOn: undefined }, { validThrough: "2026-12-07" },
+    { validThrough: "2026-13-01" },
+  ]) {
+    assert.throws(() => reviewGrowthScenario({
+      ...cohosting, priceCents: { ...price, ...change },
+    }), /priceCents/);
+  }
+  assert.throws(() => reviewGrowthScenario({ ...cohosting, reviewedOn: "2026-2-1" }), /review date/);
 });
