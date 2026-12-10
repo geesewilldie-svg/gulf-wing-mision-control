@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { reviewGrowthScenario } from "../lib/growth-decision.ts";
+
+const known = (value) => ({ value, basis: "operator-confirmed", source: "Synthetic operating worksheet" });
+const estimate = (value) => ({ value, basis: "estimate", source: "Synthetic scenario, not a demand claim" });
+const cohosting = {
+  industry: "cohosting", channel: "property-manager referrals", currency: "USD",
+  unit: "turnover", period: "week", priceCents: known(20_000),
+  variableCostCents: known(14_000), acquisitionSpendCents: known(6_000),
+  capacity: known(4), expectedOrders: estimate(7),
+};
+const microgreens = {
+  industry: "microgreens", channel: "chef samples", currency: "USD",
+  unit: "weekly order", period: "week", priceCents: known(1_200),
+  variableCostCents: known(800), acquisitionSpendCents: known(4_000),
+  capacity: known(8), expectedOrders: estimate(18),
+};
+
+test("cohosting decision caps revenue at capacity and stays read-only", () => {
+  assert.deepEqual(reviewGrowthScenario(cohosting), {
+    decision: "candidate-for-owner-review", modeledOrders: 4, unservedOrders: 3,
+    contributionCents: 18_000, unitContributionCents: 6_000, breakEvenOrders: 1,
+    estimatedInputs: ["expectedOrders"], externalActionsAllowed: false,
+  });
+});
+
+test("the same calculation rejects a microgreens channel that needs more orders than capacity permits", () => {
+  const result = reviewGrowthScenario(microgreens);
+  assert.equal(result.decision, "not-viable-as-modeled");
+  assert.equal(result.breakEvenOrders, 10);
+  assert.equal(result.contributionCents, -800);
+  assert.equal(result.unservedOrders, 10);
+});
+
+test("estimated business costs require confirmation even when the scenario looks positive", () => {
+  const result = reviewGrowthScenario({ ...cohosting, variableCostCents: estimate(12_000) });
+  assert.equal(result.decision, "confirm-business-inputs");
+  assert.deepEqual(result.estimatedInputs, ["variableCostCents", "expectedOrders"]);
+  assert.equal(result.externalActionsAllowed, false);
+});
+
+test("zero capacity and zero margin can never produce a candidate", () => {
+  assert.equal(reviewGrowthScenario({ ...cohosting, capacity: known(0) }).decision, "no-modeled-sales");
+  const result = reviewGrowthScenario({ ...cohosting, variableCostCents: cohosting.priceCents });
+  assert.equal(result.decision, "not-viable-as-modeled");
+  assert.equal(result.breakEvenOrders, null);
+});
+
+test("missing evidence, invalid units, and unsafe values are rejected", () => {
+  for (const datum of [known(-1), known(1.5), known(Infinity), known(100_000_001),
+    { ...known(100), source: " " }, { ...known(100), basis: "unverified-kind" }]) {
+    assert.throws(() => reviewGrowthScenario({ ...cohosting, priceCents: datum }), /priceCents/);
+  }
+  assert.throws(() => reviewGrowthScenario({ ...cohosting, unit: " " }), /planning label/);
+  assert.throws(() => reviewGrowthScenario({ ...cohosting, currency: "usd" }), /currency/);
+});
