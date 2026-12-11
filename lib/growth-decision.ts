@@ -78,3 +78,21 @@ export function reviewGrowthScenario(input: GrowthScenario) {
     externalActionsAllowed: false as const,
   };
 }
+
+/** Stress-test lead volume without changing price, capacity, or planned spend. */
+export function compareGrowthDemand(input: GrowthScenario, downsideOrders: SourcedNumber) {
+  const baseline = reviewGrowthScenario(input);
+  const downside = reviewGrowthScenario({ ...input, expectedOrders: downsideOrders });
+  if (downsideOrders.value > input.expectedOrders.value) {
+    throw new Error("Downside orders cannot exceed expected orders.");
+  }
+
+  // A positive baseline is not a recommendation if demand evidence is stale
+  // or the same channel cannot cover its costs at the lower volume.
+  const decision = baseline.decision !== "candidate-for-owner-review" ? baseline.decision
+    : downside.decision === "refresh-evidence" ? "refresh-evidence"
+    : downside.decision !== "candidate-for-owner-review" ? "validate-demand"
+    : "candidate-for-owner-review";
+
+  return { decision, baseline, downside, externalActionsAllowed: false as const };
+}

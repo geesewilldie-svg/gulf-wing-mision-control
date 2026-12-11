@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewGrowthScenario } from "../lib/growth-decision.ts";
+import { compareGrowthDemand, reviewGrowthScenario } from "../lib/growth-decision.ts";
 
 const known = (value) => ({ value, basis: "operator-confirmed", source: "Synthetic operating worksheet", observedOn: "2026-12-08" });
 const estimate = (value) => ({ value, basis: "estimate", source: "Synthetic scenario, not a demand claim", observedOn: "2026-12-09" });
@@ -91,4 +91,30 @@ test("evidence stays valid on its last day, and impossible or future dates are r
     }), /priceCents/);
   }
   assert.throws(() => reviewGrowthScenario({ ...cohosting, reviewedOn: "2026-2-1" }), /review date/);
+});
+
+test("a positive baseline does not hide that acquisition spends more than a slower week earns", () => {
+  const result = compareGrowthDemand(cohosting, estimate(0));
+  assert.equal(result.baseline.contributionCents, 18_000);
+  assert.equal(result.downside.contributionCents, -6_000);
+  assert.equal(result.downside.evidence.find(item => item.field === "expectedOrders").value, 0);
+  assert.equal(result.decision, "validate-demand");
+  assert.equal(result.externalActionsAllowed, false);
+});
+
+test("downside orders use the same capacity, unit economics, and evidence checks", () => {
+  const result = compareGrowthDemand(cohosting, estimate(2));
+  assert.equal(result.downside.modeledOrders, 2);
+  assert.equal(result.downside.contributionCents, 6_000);
+  assert.equal(result.decision, "candidate-for-owner-review");
+  const expired = compareGrowthDemand(cohosting, { ...estimate(2), validThrough: "2026-12-09" });
+  assert.equal(expired.decision, "refresh-evidence");
+  assert.throws(() => compareGrowthDemand(cohosting, estimate(8)), /cannot exceed/);
+});
+
+test("a successful worst-case label never overrides a failed baseline", () => {
+  const result = compareGrowthDemand(microgreens, estimate(8));
+  assert.equal(result.baseline.decision, "not-viable-as-modeled");
+  assert.equal(result.downside.decision, "not-viable-as-modeled");
+  assert.equal(result.decision, "not-viable-as-modeled");
 });
