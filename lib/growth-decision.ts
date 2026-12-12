@@ -96,3 +96,48 @@ export function compareGrowthDemand(input: GrowthScenario, downsideOrders: Sourc
 
   return { decision, baseline, downside, externalActionsAllowed: false as const };
 }
+
+/** Compare alternatives for the same service, time window and available capacity.
+ * These are mutually exclusive plans, not a combined marketing budget. */
+export function compareGrowthChannels(
+  first: GrowthScenario, firstDownside: SourcedNumber,
+  second: GrowthScenario, secondDownside: SourcedNumber,
+) {
+  const a = compareGrowthDemand(first, firstDownside);
+  const b = compareGrowthDemand(second, secondDownside);
+  for (const field of ["industry", "currency", "unit", "period", "reviewedOn"] as const) {
+    if (first[field] !== second[field]) throw new Error(`Channel comparison requires matching ${field}.`);
+  }
+  for (const field of ["priceCents", "variableCostCents", "capacity"] as const) {
+    if (first[field].value !== second[field].value) {
+      throw new Error(`Channel comparison requires matching ${field}.`);
+    }
+  }
+  if (first.channel.trim().toLowerCase() === second.channel.trim().toLowerCase()) {
+    throw new Error("Channel alternatives must be distinct.");
+  }
+
+  const alternatives = [
+    { channel: first.channel.trim(), ...a },
+    { channel: second.channel.trim(), ...b },
+  ];
+  const needsEvidence = alternatives.some(result =>
+    result.baseline.expiredInputs.length || result.downside.expiredInputs.length ||
+    result.baseline.estimatedInputs.some(field => field !== "expectedOrders"));
+  const candidates = alternatives.filter(result => result.decision === "candidate-for-owner-review");
+  const best = candidates.length === 1 ? candidates[0] :
+    candidates.length === 2 && candidates[0].downside.contributionCents !== candidates[1].downside.contributionCents
+      ? candidates.reduce((left, right) => left.downside.contributionCents > right.downside.contributionCents ? left : right)
+      : null;
+
+  const decision = needsEvidence ? "refresh-or-confirm-evidence"
+    : candidates.length === 0 ? "no-viable-channel"
+    : best === null ? "no-clear-preference"
+    : "candidate-for-owner-review";
+
+  return {
+    decision, alternatives,
+    preferredChannel: decision === "candidate-for-owner-review" && best ? best.channel : null,
+    externalActionsAllowed: false as const,
+  };
+}

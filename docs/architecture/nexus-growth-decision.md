@@ -6,4 +6,6 @@ This increment is a pure, local decision calculation, not a research collector, 
 
 Optional downside review reuses the same capacity, prices, costs, and channel spend with a separately sourced lower number of expected orders. A viable baseline whose downside does not cover costs calls for validating demand first; expired downside evidence must be refreshed. Downside does not replace the base forecast or represent a confidence interval.
 
+A two-channel comparison models mutually exclusive alternatives for the same industry, currency, service unit, period, review date, price, variable cost and available capacity. Each channel has its own sourced spend and demand forecast/downside. Stale or unconfirmed business assumptions in either plan block a preference. Among viable candidates, prefer the higher modeled downside contribution; a tie returns no preference. This is not a shared-budget allocation, actual conversion measurement or authorization to act.
+
 Next integration should collect and verify citations, represent unknowns before invoking the calculator, keep each subscriber's data isolated, and render the returned evidence and calculation on a review card. Validate with separate cohosting and microgreens fixtures before seeking any real-data pilot. Outbound approvals, opt-outs, budget limits and downstream paid-invoice attribution are separate work.

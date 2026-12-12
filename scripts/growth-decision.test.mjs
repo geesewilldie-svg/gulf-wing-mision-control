@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compareGrowthDemand, reviewGrowthScenario } from "../lib/growth-decision.ts";
+import { compareGrowthChannels, compareGrowthDemand, reviewGrowthScenario } from "../lib/growth-decision.ts";
 
 const known = (value) => ({ value, basis: "operator-confirmed", source: "Synthetic operating worksheet", observedOn: "2026-12-08" });
 const estimate = (value) => ({ value, basis: "estimate", source: "Synthetic scenario, not a demand claim", observedOn: "2026-12-09" });
@@ -117,4 +117,59 @@ test("a successful worst-case label never overrides a failed baseline", () => {
   assert.equal(result.baseline.decision, "not-viable-as-modeled");
   assert.equal(result.downside.decision, "not-viable-as-modeled");
   assert.equal(result.decision, "not-viable-as-modeled");
+});
+
+const community = {
+  ...cohosting, channel: "community listing",
+  acquisitionSpendCents: known(0), expectedOrders: estimate(3),
+};
+
+test("channel comparison favors the plan with higher contribution in its downside", () => {
+  const result = compareGrowthChannels(cohosting, estimate(2), community, estimate(2));
+  assert.equal(result.decision, "candidate-for-owner-review");
+  assert.equal(result.preferredChannel, community.channel);
+  assert.deepEqual(result.alternatives.map(item => item.downside.contributionCents), [6_000, 12_000]);
+  assert.equal(result.externalActionsAllowed, false);
+  assert.equal(compareGrowthChannels(community, estimate(2), cohosting, estimate(2)).preferredChannel, community.channel);
+});
+
+test("channel comparison rejects mismatched windows, services and shared assumptions", () => {
+  for (const patch of [{ currency: "EUR" }, { unit: "home" }, { period: "month" },
+    { reviewedOn: "2026-12-11" }, { industry: "microgreens" }, { capacity: known(8) },
+    { priceCents: known(10_000) }, { variableCostCents: known(1_000) },
+    { channel: " PROPERTY-MANAGER REFERRALS " }]) {
+    assert.throws(() => compareGrowthChannels(cohosting, estimate(2), {...community, ...patch}, estimate(2)),
+      /matching|distinct/);
+  }
+});
+
+test("missing business confirmation or expired evidence prevents naming a channel", () => {
+  for (const rival of [
+    {...community, acquisitionSpendCents: estimate(5_000)},
+    {...community, expectedOrders: {...estimate(3), validThrough: "2026-12-09"}},
+  ]) {
+    const result = compareGrowthChannels(cohosting, estimate(2), rival, estimate(2));
+    assert.equal(result.decision, "refresh-or-confirm-evidence");
+    assert.equal(result.preferredChannel, null);
+  }
+  const staleDownside = compareGrowthChannels(cohosting, estimate(2), community, {...estimate(2), validThrough: "2026-12-09"});
+  assert.equal(staleDownside.preferredChannel, null);
+});
+
+test("ties do not suggest spending and two failing plans do not invent a candidate", () => {
+  const tied = compareGrowthChannels(cohosting, estimate(2), community, estimate(1));
+  assert.equal(tied.decision, "no-clear-preference");
+  assert.equal(tied.preferredChannel, null);
+  const second = {...microgreens, channel: "local listings"};
+  const failed = compareGrowthChannels(microgreens, estimate(4), second, estimate(2));
+  assert.equal(failed.decision, "no-viable-channel");
+  assert.equal(failed.preferredChannel, null);
+  assert.equal(failed.externalActionsAllowed, false);
+});
+
+test("a channel that only works with optimistic demand loses to a resilient alternative", () => {
+  const result = compareGrowthChannels(cohosting, estimate(1), community, estimate(1));
+  assert.equal(result.alternatives[0].decision, "validate-demand");
+  assert.equal(result.alternatives[1].decision, "candidate-for-owner-review");
+  assert.equal(result.preferredChannel, community.channel);
 });
