@@ -251,12 +251,12 @@ export function createGulfWingReceiver({
           db.exec("BEGIN IMMEDIATE");
           const found = db
             .prepare(
-              "SELECT digest FROM gulf_wing_events WHERE company_id=? AND event_id=?",
+              "SELECT event_id,digest,payload,received_at FROM gulf_wing_events WHERE company_id=? AND event_id=?",
             )
-            .get(config.companyId, event.eventId) as
-            | { digest: string }
-            | undefined;
+            .get(config.companyId, event.eventId);
           if (found) {
+            // Never acknowledge a retry against an inconsistent stored receipt.
+            validateGulfWingInboxRow(found, config.companyId);
             if (found.digest !== checksum)
               fail(409, "Event identifier conflict");
             duplicate = true;
@@ -336,20 +336,17 @@ export function readGulfWingInbox({
   try {
     const rows = eventId !== undefined
       ? db.prepare(
-        "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? AND event_id=?",
+        "SELECT event_id,digest,payload,received_at FROM gulf_wing_events WHERE company_id=? AND event_id=?",
       ).all(config.companyId, eventId)
       : jobId !== undefined
         ? db.prepare(
-          "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? AND json_extract(payload,'$.jobId')=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
+          "SELECT event_id,digest,payload,received_at FROM gulf_wing_events WHERE company_id=? AND json_extract(payload,'$.jobId')=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
         ).all(config.companyId, jobId)
         : db.prepare(
-          "SELECT payload,received_at FROM gulf_wing_events WHERE company_id=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
+          "SELECT event_id,digest,payload,received_at FROM gulf_wing_events WHERE company_id=? ORDER BY received_at DESC,event_id DESC LIMIT 200",
         ).all(config.companyId);
     return rows.map((row) => {
-      const entry = projectGulfWingInboxEvent(
-        { ...JSON.parse(row.payload as string), receivedAt: row.received_at },
-        config.companyId,
-      );
+      const entry = validateGulfWingInboxRow(row, config.companyId);
       if ((eventId !== undefined && entry.eventId !== eventId) ||
           (jobId !== undefined && entry.jobId !== jobId))
         fail(503, "Inbox data is unavailable");
@@ -385,4 +382,22 @@ export function projectGulfWingInboxEvent(value: any, companyId: string) {
     occurredAt: value.occurredAt as string,
     receivedAt: value.receivedAt as string,
   };
+}
+
+/** Validate the stored identity, canonical payload bytes and checksum before
+ * treating a row as an accepted receipt. This detects inconsistent storage,
+ * but an unkeyed checksum is not independent proof of job completion. */
+export function validateGulfWingInboxRow(row: Record<string, unknown>, companyId: string) {
+  if (typeof row.payload !== "string" || digest(row.payload) !== row.digest)
+    fail(503, "Inbox data is unavailable");
+  let payload: unknown;
+  try { payload = JSON.parse(row.payload); }
+  catch { fail(503, "Inbox data is unavailable"); }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload))
+    fail(503, "Inbox data is unavailable");
+  const entry = projectGulfWingInboxEvent({ ...payload, receivedAt: row.received_at }, companyId);
+  const { receivedAt: _receivedAt, ...event } = entry;
+  if (event.eventId !== row.event_id || JSON.stringify(event) !== row.payload)
+    fail(503, "Inbox data is unavailable");
+  return entry;
 }

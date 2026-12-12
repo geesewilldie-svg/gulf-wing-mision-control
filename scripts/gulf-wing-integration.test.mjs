@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHmac, timingSafeEqual} from 'node:crypto';
+import {createHash, createHmac, timingSafeEqual} from 'node:crypto';
 import {mkdtempSync,rmSync,existsSync} from 'node:fs';
 import os from 'node:os';
+import {DatabaseSync} from 'node:sqlite';
 import {spawnSync} from 'node:child_process';
 import path from 'node:path';
 import {createGulfWingReceiver,readGulfWingInbox} from '../lib/server/gulf-wing-integration.ts';
@@ -89,4 +90,37 @@ test('local operator can reconcile older receipts by exact event or job ID',asyn
  assert.equal(cli(['--event-id','../invalid']).status,2);
  assert.equal(cli(['--event-id']).status,2);
  assert.throws(()=>readGulfWingInbox({env,dataDir,eventId:'../invalid'}),{status:400});
+}));
+
+
+test('inconsistent stored receipts fail closed on local lookup, signed read and retry',async()=>fixture(async({receiver,dataDir})=>{
+ const readKey='ef'.repeat(32);
+ const reader=createGulfWingReceiver({env:{...env,GULF_WING_INBOX_READ_KEY:readKey},now:()=>NOW,dataDir});
+ const read=()=>reader.handle(request({version:1,companyId:event.companyId,nonce:'12'.repeat(16)},{key:readKey}),'inbox');
+ const dbPath=path.join(dataDir,'gulf-wing-integration.sqlite');
+ assert.equal((await receiver.handle(request(event),'events')).status,200);
+ assert.equal((await read()).status,200);
+ const original=JSON.stringify(event);
+ const checksum=value=>createHash('sha256').update(value).digest('hex');
+ const setRow=(payload,digest)=>{
+  const db=new DatabaseSync(dbPath);
+  try{db.prepare('UPDATE gulf_wing_events SET payload=?,digest=? WHERE event_id=?').run(payload,digest,event.eventId);}
+  finally{db.close();}
+ };
+ const changed=JSON.stringify({...event,eventType:'job.rework'});
+ const wrongId=JSON.stringify({...event,eventId:'evt_other'});
+ const extraField=JSON.stringify({...event,extra:'fixture'});
+ for(const [payload,digest] of [[changed,checksum(original)],[wrongId,checksum(wrongId)],[extraField,checksum(extraField)],['not-json',checksum('not-json')]]){
+  setRow(payload,digest);
+  assert.throws(()=>readGulfWingInbox({env,dataDir}),{status:503});
+  assert.throws(()=>readGulfWingInbox({env,dataDir,eventId:event.eventId}),{status:503});
+  const remote=await read();
+  assert.equal(remote.status,503);
+  assert.equal(remote.headers.get('x-gw-signature'),null);
+  assert.equal((await receiver.handle(request(event),'events')).status,503);
+ }
+ setRow(original,checksum(original));
+ assert.deepEqual(await verify(await receiver.handle(request(event),'events')),{version:1,companyId:event.companyId,eventId:event.eventId,accepted:true,duplicate:true});
+ assert.equal((await read()).status,200);
+ assert.equal(readGulfWingInbox({env,dataDir}).length,1);
 }));

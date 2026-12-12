@@ -27,6 +27,8 @@ An event body contains exactly `version:1`, `companyId`, `eventId`, `eventType`,
 
 The signed acknowledgement is exactly `version:1`, `companyId`, `eventId`, `accepted:true`, and `duplicate:boolean`. Receipt and acknowledgement occur only after a durable insert/commit. Re-delivering the same semantic event is safe. Reusing its event ID for a different payload returns 409 and preserves the original. The source's event ID is the reconciliation key; restarting either service does not create another inbox row for that event.
 
+Receipt reads and duplicate acknowledgements verify the retained row identity, canonical payload and stored checksum. Inconsistent rows return an unavailable error rather than a misleading receipt; backup verification applies the same check. This is a storage consistency check, not proof of job completion.
+
 Events remain an immutable history, including out-of-order arrivals. They do not overwrite a current job state or trigger automation, so an older arrival cannot revert an approved job. The service application remains authoritative. An approved event does not authorize a payment or prove cleared funds. The event inbox does not grant customers/workers Nexus access.
 
 ## Operator review and recovery

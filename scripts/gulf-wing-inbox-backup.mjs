@@ -1,10 +1,9 @@
 import {
   chmodSync, linkSync, lstatSync, mkdtempSync, realpathSync, rmSync,
 } from 'node:fs';
-import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
-import { INBOX_FILENAME, projectGulfWingInboxEvent } from '../lib/server/gulf-wing-integration.ts';
+import { INBOX_FILENAME, validateGulfWingInboxRow } from '../lib/server/gulf-wing-integration.ts';
 
 function requireRegularFile(filename) {
   if (!lstatSync(filename).isFile()) throw new Error('Expected a regular file');
@@ -25,16 +24,7 @@ function verify(filename) {
       'SELECT company_id, event_id, digest, payload, received_at FROM gulf_wing_events',
     );
     for (const row of receipts.iterate()) {
-      const { receivedAt: _receivedAt, ...event } = projectGulfWingInboxEvent(
-        { ...JSON.parse(row.payload), receivedAt: row.received_at }, row.company_id,
-      );
-      // Check the stored lookup keys and canonical bytes used to deduplicate
-      // replays, not just whether SQLite can read the database.
-      if (event.eventId !== row.event_id ||
-          JSON.stringify(event) !== row.payload ||
-          createHash('sha256').update(row.payload).digest('hex') !== row.digest) {
-        throw new Error('Inbox receipt verification failed');
-      }
+      validateGulfWingInboxRow(row, row.company_id);
     }
   } finally {
     db.close();
