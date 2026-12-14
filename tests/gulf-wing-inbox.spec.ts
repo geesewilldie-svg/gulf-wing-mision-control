@@ -257,7 +257,13 @@ test("Co-hosting inbox is explicit, readable and clears stale receipts after fai
               companyId: event.companyId,
               source: "remote",
               checkedAt: event.occurredAt,
-              events: [{ ...event, receivedAt: event.occurredAt }],
+              events: [
+                { ...event, receivedAt: event.occurredAt },
+                { ...event, eventId: "event_rework", eventType: "job.rework",
+                  receivedAt: event.occurredAt },
+                { ...event, eventId: "event_other", jobId: "job_other",
+                  eventType: "job.rework", receivedAt: event.occurredAt },
+              ],
             },
           }
         : { status: 503, json: { error: "Cloud inbox unavailable" } },
@@ -280,17 +286,34 @@ test("Co-hosting inbox is explicit, readable and clears stale receipts after fai
     path: `artifacts/gulf-wing-inbox/${info.project.name}.png`,
   });
   const filter = panel.getByRole("searchbox", { name: "Find by job or event ID" });
-  await filter.fill(event.eventId);
+  const typeFilter = panel.getByRole("combobox", { name: "Receipt type" });
+  await typeFilter.selectOption("job.rework");
+  const typeBox = await typeFilter.boundingBox();
+  expect(typeBox!.height).toBeGreaterThanOrEqual(44);
+  expect(typeBox!.x + typeBox!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await expect(panel.getByRole("status")).toContainText("Showing 2 of 3");
+  await filter.fill(event.jobId);
+  await expect(panel.getByRole("status")).toContainText("Showing 1 of 3");
+  await expect(panel.getByText("Event: event_rework", { exact: true })).toBeVisible();
+  await expect(panel.getByText("job.approved", { exact: true })).toHaveCount(0);
+  await typeFilter.selectOption("job.submitted");
+  await expect(panel.getByRole("status")).toContainText("No match in this snapshot");
+  await typeFilter.selectOption("job.rework");
   await panel.getByRole("button", { name: "Read employee app inbox" }).click();
   await expect(panel.getByRole("alert")).toHaveText("Cloud inbox unavailable");
+  await expect(panel.getByText("Event: event_rework", { exact: true })).toHaveCount(0);
   await expect(panel.getByText("job.approved", { exact: true })).toHaveCount(0);
   await panel.getByRole("button", { name: "Read employee app inbox" }).click();
-  await expect(filter).toHaveValue(event.eventId);
-  await expect(panel.getByText("job.approved", { exact: true })).toBeVisible();
+  await expect(filter).toHaveValue(event.jobId);
+  await expect(typeFilter).toHaveValue("job.rework");
+  await expect(panel.getByText("Event: event_rework", { exact: true })).toBeVisible();
+  await expect(panel.getByText("job.approved", { exact: true })).toHaveCount(0);
   await expect(panel.getByRole("alert")).toHaveCount(0);
   await panel.getByRole("button", { name: "Clear inbox view" }).click();
   await panel.getByRole("button", { name: "Read employee app inbox" }).click();
   await expect(filter).toHaveValue("");
+  await expect(typeFilter).toHaveValue("");
+  await expect(panel.getByRole("status")).toContainText("Showing 3 of 3");
 });
 
 test("a signed job receipt reaches the searchable Co-hosting inbox exactly once", async ({

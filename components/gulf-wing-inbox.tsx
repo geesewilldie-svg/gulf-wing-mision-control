@@ -1,25 +1,27 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { filterGulfWingReceipts } from "@/lib/gulf-wing-receipt-filter";
 import type { loadGulfWingInbox } from "@/lib/server/gulf-wing-inbox-view";
 type Inbox = Awaited<ReturnType<typeof loadGulfWingInbox>>;
 export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
   const [inbox, setInbox] = useState<Inbox | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [query, setQuery] = useState("");
+    [query, setQuery] = useState(""),
+    [receiptType, setReceiptType] = useState("");
   const pending = useRef<AbortController | null>(null);
   const search = query.trim().toLowerCase();
-  const visibleEvents = inbox?.events.filter(
-    ({ eventId, jobId }) =>
-      !search ||
-      eventId.toLowerCase().includes(search) ||
-      jobId.toLowerCase().includes(search),
-  ) ?? [];
+  const visibleEvents = filterGulfWingReceipts(
+    inbox?.events ?? [],
+    query,
+    receiptType,
+  );
   function clear() {
     pending.current?.abort();
     pending.current = null;
     setInbox(null);
     setQuery("");
+    setReceiptType("");
     setError("");
     setBusy(false);
   }
@@ -72,7 +74,9 @@ export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
           {busy ? "Reading inbox…" : "Read employee app inbox"}
         </button>
         <button
-          disabled={disabled || (!inbox && !busy && !error && !query)}
+          disabled={
+            disabled || (!inbox && !busy && !error && !query && !receiptType)
+          }
           onClick={clear}
         >
           Clear inbox view
@@ -112,9 +116,22 @@ export default function GulfWingInbox({ disabled }: { disabled: boolean }) {
                   onChange={(event) => setQuery(event.target.value)}
                 />
               </label>
+              <label>
+                Receipt type
+                <select
+                  value={receiptType}
+                  onChange={(event) => setReceiptType(event.target.value)}
+                >
+                  <option value="">All receipt types</option>
+                  <option value="job.assigned">Assigned</option>
+                  <option value="job.submitted">Submitted</option>
+                  <option value="job.approved">Approved</option>
+                  <option value="job.rework">Rework requested</option>
+                </select>
+              </label>
               <p role="status">
                 Showing {visibleEvents.length} of {inbox.events.length} loaded receipts.
-                {search && !visibleEvents.length
+                {(search || receiptType) && !visibleEvents.length
                   ? " No match in this snapshot. Older receipts may not be loaded."
                   : ""}
               </p>
