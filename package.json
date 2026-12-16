@@ -19,7 +19,11 @@
     "test:connections": "node --test scripts/check-nexus-connections.test.mjs",
     "launch:windows": "node scripts/start-nexus.mjs",
     "test:launcher": "node scripts/nexus-launcher.test.mjs",
-    "test:rea:integration": "node scripts/test-rea-integration.mjs"
+    "test:rea:integration": "node scripts/test-rea-integration.mjs",
+    "operations:worker": "node scripts/operations/worker.mjs",
+    "operations:companion": "node scripts/operations/companion.mjs",
+    "test:operations": "node --test --test-isolation=none scripts/operations/*.test.mjs",
+    "operations:backup": "node scripts/operations/backup.mjs"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
