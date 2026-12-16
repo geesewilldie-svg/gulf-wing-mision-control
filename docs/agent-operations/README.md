@@ -34,3 +34,6 @@ Government facts retain source, license ID, issue/status, observation time and U
 Qualification weights default to intent 35, coverage 20, service fit 20, luxury/multi-property/recurring potential 15 and recency/source quality 10. Owner-configurable integer weights total 100. Priority >=75; review 50–74; below 50 research-only. Source names alone do not assert purchase intent, local coverage or licensing.
 
 A draft requires a qualified/reviewed lead (50+), a conversation owner, and no opt-out. One deterministic initial conversation per lead prevents concurrent duplicate drafts. Mailbox/services/recipient/address customize the draft using approved fields. An explicit human approval is still required before exporting an `.eml`; export is not delivery. Responses stop follow-up and require human takeover. Suppression is checked again at export. There is no automatic unsolicited dispatch, scheduling invitation, procurement bid, contract or price commitment. Won prospects produce an assisted Service Pro handoff record only; no authoritative employee backend job is fabricated.
+
+
+See [the follow-up security review](security-review.md) for approval revocation on stop and request-bound, size-limited signed browser replies.

@@ -74,3 +74,8 @@ Draft creation does not send email. Approve the individual draft and export it t
 - Before restore, global stop, revoke/close all companion sessions, stop the operations worker and web server, and confirm no other process uses the database. Preserve the current database/WAL/key and original backups in a private dated directory. Restore only a validated snapshot from the **same** environment/company trust boundary, with its matching vault key if encrypted references are needed; never mix test and production keys. Do not manipulate a live WAL database.
 - Validate the restored copy with SQLite `PRAGMA integrity_check` and `PRAGMA user_version`. Browser grants and outbound artifacts must be reviewed/revoked before resuming. Reconcile website event IDs from the backup point forward; restoring old event history may otherwise reaccept an event whose newer receipt was lost. There is no live email outbox adapter in this release.
 - To roll code back, stop this worker/companion and return the app to the preserved prior commit. Existing Nexus/employee data is not downgraded or erased. Keep operations data for the next compatible version. Do not run Update-Nexus.cmd on this candidate to bypass its branch guard.
+
+
+## Signed browser reply upgrade
+
+Restart the operations worker and companion together when installing this review candidate. Replies now bind the company, session, job, lease, fresh nonce and exact request deadline, with a 16,000-byte limit. Old, stale or oversized replies produce an uncertain outcome for personal inspection; never automatically replay them. Company/global stops cancel outstanding review grants for unfinished work. A resume requires fresh requests; completed approval history remains intact.
