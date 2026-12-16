@@ -982,3 +982,31 @@ test("concurrent first-start migrations and pilot seeding produce one consistent
     s.close();
   }
 });
+test("import review tokens cannot be replayed into another empty company", (t) => {
+  const s = fixture(t);
+  s.command(
+    tenant,
+    {
+      op: "tenant.create",
+      id: "other-import-company",
+      name: "Other import fixture",
+    },
+    "owner",
+  );
+  const p = {
+    source: "Fixture registry",
+    cutoff: "",
+    csv: "license_id,name\nA,Fixture prospect",
+  };
+  const preview = s.previewImport(tenant, p);
+  assert.throws(
+    () =>
+      s.command(
+        "other-import-company",
+        { ...p, op: "import.apply", token: preview.token },
+        "owner",
+      ),
+    /changed/,
+  );
+  assert.equal(s.snapshot("other-import-company").leads.length, 0);
+});

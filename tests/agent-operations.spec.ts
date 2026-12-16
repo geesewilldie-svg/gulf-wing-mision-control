@@ -473,14 +473,14 @@ test("switching companies clears private import drafts and company records", asy
       });
     };
   });
+  await page.getByLabel("Official CSV file").setInputFiles({
+    name: "private.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("license_id,name\nLATE,Private deferred prospect"),
+  });
   await page
-    .getByLabel("Official CSV file")
-    .setInputFiles({
-      name: "private.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("license_id,name\nLATE,Private deferred prospect"),
-    });
-  await page.getByLabel("Company", { exact: true }).selectOption(other);
+    .getByRole("combobox", { name: "Company", exact: true })
+    .selectOption(other);
   await expect(page.getByLabel("CSV contents")).toHaveValue("");
   await page.evaluate(() => {
     (window as any).finishPrivateImport(
