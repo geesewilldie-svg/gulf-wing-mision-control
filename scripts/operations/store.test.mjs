@@ -20,6 +20,8 @@ import {
   checkEnvelope,
   allowedURL,
   checkCommand,
+  readBrowserReceipt,
+  validateBrowserReceipt,
 } from "../../lib/operations/bridge.mjs";
 import { runOnce } from "./worker.mjs";
 import { spawn } from "node:child_process";
@@ -815,6 +817,11 @@ test("signed companion receipts complete only exact browser jobs; unknown outcom
     requests++;
     const raw = JSON.stringify({
       state: "completed",
+      tenant: v.tenant,
+      session: v.session,
+      lease: v.lease,
+      nonce: v.nonce,
+      expires: v.expires,
       jobId: v.jobId,
       commandHash: sign(secret, JSON.stringify(v.command)),
       type: v.command.type,
@@ -1030,5 +1037,205 @@ test("every pending approval retains exact reviewable job details beyond the rec
     snapshot.approvals.every(
       (a) => a.jobDetails.id === a.job && a.jobDetails.tenant === tenant,
     ),
+  );
+});
+
+test("company and emergency stops revoke outstanding approvals without rewriting completed approval history", (t) => {
+  const s = fixture(t);
+  s.command(
+    tenant,
+    { op: "tenant.create", id: "other-stop-company", name: "Other fixture" },
+    "owner",
+  );
+  const completed = s.enqueue(
+    tenant,
+    "director",
+    "summary",
+    {},
+    "stop-completed",
+    "owner",
+  );
+  approve(s, completed);
+  s.execute(s.claim("completed-worker"));
+  const pending = s.enqueue(
+    tenant,
+    "director",
+    "summary",
+    {},
+    "stop-pending",
+    "owner",
+  );
+  const approved = s.enqueue(
+    tenant,
+    "director",
+    "summary",
+    {},
+    "stop-approved",
+    "owner",
+  );
+  approve(s, approved);
+  const foreign = s.enqueue(
+    "other-stop-company",
+    "director",
+    "summary",
+    {},
+    "foreign-pending",
+    "owner",
+  );
+  s.command(tenant, { op: "pause", paused: true }, "owner");
+  assert.equal(s.snapshot(tenant).approvals.length, 0);
+  assert.equal(s.job(tenant, pending.id).state, "blocked");
+  assert.equal(s.job(tenant, approved.id).state, "blocked");
+  assert.equal(
+    s.db
+      .prepare("SELECT state FROM approvals WHERE tenant=? AND job=?")
+      .get(tenant, completed.id).state,
+    "approved",
+  );
+  assert.equal(
+    s.db
+      .prepare("SELECT state FROM approvals WHERE tenant=? AND job=?")
+      .get(tenant, pending.id).state,
+    "revoked",
+  );
+  assert.equal(s.snapshot("other-stop-company").approvals.length, 1);
+  assert.equal(s.job("other-stop-company", foreign.id).state, "approval");
+  s.command(tenant, { op: "pause", paused: false }, "owner");
+  assert.equal(s.claim("resume-worker"), null);
+  s.command(tenant, { op: "pause", global: true, paused: true }, "owner");
+  assert.equal(s.snapshot("other-stop-company").approvals.length, 0);
+  assert.equal(s.job("other-stop-company", foreign.id).state, "blocked");
+});
+
+test("a signed browser receipt must match the fresh request scope, lease, nonce and expiry and stay bounded", async (t) => {
+  const s = fixture(t),
+    secret = generatePassword(),
+    session = "fresh-receipt-fixture";
+  s.command(
+    tenant,
+    {
+      ...s.tenant(tenant),
+      op: "profile.save",
+      allowedActions: [...s.tenant(tenant).allowedActions, "desktop"],
+    },
+    "owner",
+  );
+  saveSecret(s, tenant, "fresh-bridge", secret);
+  let mutate = (v) => v;
+  const server = http.createServer(async (req, res) => {
+    let raw = "";
+    for await (const c of req) raw += c;
+    const v = JSON.parse(raw);
+    const receipt = mutate({
+      state: "completed",
+      tenant: v.tenant,
+      session: v.session,
+      jobId: v.jobId,
+      lease: v.lease,
+      nonce: v.nonce,
+      expires: v.expires,
+      commandHash: sign(secret, JSON.stringify(v.command)),
+      type: v.command.type,
+      url: v.command.url,
+    });
+    const body = JSON.stringify(receipt);
+    res.writeHead(200, { "x-nexus-signature": sign(secret, body) });
+    res.end(body);
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(
+    () =>
+      new Promise((r) => {
+        server.close(r);
+        server.closeAllConnections();
+      }),
+  );
+  s.put(tenant, "desktop-session", session, {
+    id: session,
+    port: server.address().port,
+    credentialRef: "fresh-bridge",
+    revoked: false,
+    expires: Date.now() + 60000,
+    lastActivity: Date.now(),
+  });
+  const cases = [
+    ["valid", (v) => v, "completed"],
+    ["nonce", (v) => ({ ...v, nonce: "old-request" }), "uncertain"],
+    ["lease", (v) => ({ ...v, lease: "old-lease" }), "uncertain"],
+    ["tenant", (v) => ({ ...v, tenant: "foreign-company" }), "uncertain"],
+    ["session", (v) => ({ ...v, session: "foreign-session" }), "uncertain"],
+    ["expiry", (v) => ({ ...v, expires: Date.now() - 1 }), "uncertain"],
+    ["oversized", (v) => ({ ...v, extra: "x".repeat(20000) }), "uncertain"],
+  ];
+  for (const [name, change, state] of cases) {
+    mutate = change;
+    const j = s.enqueue(
+      tenant,
+      "desktop",
+      "desktop",
+      { session, command: { type: "navigate", url: "https://example.test/" } },
+      "fresh-" + name,
+      "owner",
+    );
+    approve(s, j);
+    await runOnce(s, "fresh-worker");
+    assert.equal(s.job(tenant, j.id).state, state, name);
+  }
+});
+
+test("browser receipt streams are cancelled at the byte limit instead of buffered without bound", async () => {
+  let cancelled = false,
+    produced = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      produced += 8000;
+      controller.enqueue(new Uint8Array(8000));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  await assert.rejects(
+    () => readBrowserReceipt(new Response(stream)),
+    /size limit/,
+  );
+  assert.equal(cancelled, true);
+  assert.ok(produced < 1000000);
+});
+
+test("a correctly signed receipt expires even when every request binding still matches", () => {
+  const secret = generatePassword();
+  const request = {
+    ...envelope(tenant, "expiry-session", {
+      type: "navigate",
+      url: "https://example.test/",
+    }),
+    jobId: "expiry-job",
+    lease: "expiry-lease",
+  };
+  const receipt = {
+    ...request,
+    state: "completed",
+    commandHash: sign(secret, JSON.stringify(request.command)),
+    type: "navigate",
+    url: "https://example.test/",
+  };
+  const raw = JSON.stringify(receipt),
+    signature = sign(secret, raw);
+  assert.equal(
+    validateBrowserReceipt(secret, raw, signature, request, request.expires)
+      .state,
+    "completed",
+  );
+  assert.throws(
+    () =>
+      validateBrowserReceipt(
+        secret,
+        raw,
+        signature,
+        request,
+        request.expires + 1,
+      ),
+    /current request/,
   );
 });
