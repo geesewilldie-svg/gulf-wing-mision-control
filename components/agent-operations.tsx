@@ -460,7 +460,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
               </p>
               <div className="nexus-actions">
                 <button
-                  disabled={locked}
+                  disabled={locked || company !== "gulf-wing-cohosting"}
                   onClick={async () => {
                     const r = await command({ op: "legacy.preview" });
                     if (r) {

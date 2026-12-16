@@ -41,12 +41,17 @@ export async function POST(request: Request) {
       throw new SyncError(400, "Choose an operations command.");
     const tenant = id(p.tenant);
     if (p.op === "legacy.preview") {
+      if (tenant !== "gulf-wing-cohosting")
+        throw new SyncError(
+          403,
+          "Legacy co-hosting records belong to the Gulf Wing Cohosting pilot.",
+        );
       const business = await loadBusiness();
       const quote = (s: string) => '\"' + s.replaceAll('\"', '\"\"') + '\"';
       const csv = [
         "license_id,name,email,phone,address",
         ...business.records
-          .filter((r) => r.kind === "Lead")
+          .filter((r) => r.kind === "Lead" && !r.isTest)
           .map((r) =>
             [r.id, r.name, r.email || "", r.phone || "", r.address || ""]
               .map(quote)

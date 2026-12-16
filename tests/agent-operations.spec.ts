@@ -449,6 +449,13 @@ test("switching companies clears private import drafts and company records", asy
     },
   });
   expect(created.status()).toBe(200);
+  expect(
+    (
+      await page.request.post("/api/sync/operations", {
+        data: { tenant: other, op: "legacy.preview" },
+      })
+    ).status(),
+  ).toBe(403);
   await page.goto("/nexus");
   await page
     .getByRole("button", { name: "Sales & Agents", exact: true })
