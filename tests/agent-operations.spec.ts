@@ -378,7 +378,7 @@ test("signed local companion runs isolated browser input and Escape revokes the 
         crypto.randomUUID(),
         "fixture-owner",
       );
-      const approval = store
+      const approval: any = store
         .snapshot(tenant)
         .approvals.find((a: any) => a.job === j.id);
       if (!approval) throw Error("Missing expected browser approval");
