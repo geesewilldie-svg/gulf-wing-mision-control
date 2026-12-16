@@ -466,7 +466,27 @@ test("switching companies clears private import drafts and company records", asy
   await page
     .getByLabel("CSV contents")
     .fill("license_id,name\nPRIVATE,Private unsaved prospect");
+  await page.evaluate(() => {
+    File.prototype.text = function () {
+      return new Promise<string>((resolve) => {
+        (window as any).finishPrivateImport = resolve;
+      });
+    };
+  });
+  await page
+    .getByLabel("Official CSV file")
+    .setInputFiles({
+      name: "private.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from("license_id,name\nLATE,Private deferred prospect"),
+    });
   await page.getByLabel("Company", { exact: true }).selectOption(other);
+  await expect(page.getByLabel("CSV contents")).toHaveValue("");
+  await page.evaluate(() => {
+    (window as any).finishPrivateImport(
+      "license_id,name\nLATE,Private deferred prospect",
+    );
+  });
   await expect(page.getByLabel("CSV contents")).toHaveValue("");
   await expect(page.getByLabel("Issuing agency and jurisdiction")).toHaveValue(
     "",

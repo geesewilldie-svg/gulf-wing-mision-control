@@ -387,7 +387,15 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
                         setError("CSV limit is 1 MB.");
                         return;
                       }
-                      setCSV(await f.text());
+                      const importEpoch = epoch.current,
+                        importCompany = company;
+                      const contents = await f.text();
+                      if (
+                        epoch.current !== importEpoch ||
+                        current.current !== importCompany
+                      )
+                        return;
+                      setCSV(contents);
                       setPreview(null);
                     }
                   }}
