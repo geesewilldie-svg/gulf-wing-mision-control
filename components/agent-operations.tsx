@@ -20,6 +20,9 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
     const n = ++epoch.current;
     setData(null);
     setPreview(null);
+    setCSV("");
+    setSource("");
+    setCutoff("");
     setProfile(null);
     setError("");
     if (disabled) return;

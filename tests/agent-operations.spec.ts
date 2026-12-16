@@ -436,3 +436,40 @@ test("signed local companion runs isolated browser input and Escape revokes the 
     store.close();
   }
 });
+
+test("switching companies clears private import drafts and company records", async ({
+  page,
+}, info) => {
+  const other = "ui-company-" + info.project.name;
+  const created = await page.request.post("/api/sync/operations", {
+    data: {
+      tenant,
+      op: "tenant.create",
+      id: other,
+      name: "Isolated UI fixture " + info.project.name,
+    },
+  });
+  expect(created.status()).toBe(200);
+  await page.goto("/nexus");
+  await page
+    .getByRole("button", { name: "Sales & Agents", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Executive sales dashboard" }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Import records", exact: true })
+    .click();
+  await page
+    .getByLabel("Issuing agency and jurisdiction")
+    .fill("Private draft agency");
+  await page
+    .getByLabel("CSV contents")
+    .fill("license_id,name\nPRIVATE,Private unsaved prospect");
+  await page.getByLabel("Company", { exact: true }).selectOption(other);
+  await expect(page.getByLabel("CSV contents")).toHaveValue("");
+  await expect(page.getByLabel("Issuing agency and jurisdiction")).toHaveValue(
+    "",
+  );
+  await expect(page.getByText("No pending duplicate reviews.")).toBeVisible();
+});
