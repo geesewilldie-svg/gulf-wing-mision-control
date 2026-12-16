@@ -334,7 +334,10 @@
   grid-column: 1 / -1;
   margin: 0;
 }
-.nexus-app-frame .nexus-weekday-schedule > label > input:not([type="checkbox"]) {
+.nexus-app-frame
+  .nexus-weekday-schedule
+  > label
+  > input:not([type="checkbox"]) {
   box-sizing: border-box;
   min-height: 44px;
   width: 100%;
@@ -344,4 +347,34 @@
   .nexus-app-frame .nexus-weekday-schedule {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Agent Operations uses the shared Nexus document-flow scale. */
+.agent-operations article,
+.agent-operations details,
+.agent-operations form + form {
+  margin-block: var(--nexus-space-4);
+}
+.agent-operations .ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--nexus-space-4);
+}
+.agent-operations .ops-metrics dd {
+  margin: var(--nexus-space-2) 0;
+}
+.agent-operations .ops-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.agent-operations .ops-list {
+  max-height: 360px;
+  overflow: auto;
+}
+.agent-operations input,
+.agent-operations textarea,
+.agent-operations select {
+  max-width: 100%;
+  min-width: 0;
 }

@@ -1,4 +1,5 @@
 "use client";
+import AgentOperations from "./agent-operations";
 import ReaTargetReview from "./rea-target-review";
 import CurrentRecordSearch from "./current-record-search";
 import LocalCapturePreview from "./local-capture-preview";
@@ -80,6 +81,7 @@ export default function NexusConsole() {
           "Daily brief",
           "Co-hosting",
           "Marketing",
+          "Sales & Agents",
           "Foundation",
           "Memory",
           "Knowledge",
@@ -189,6 +191,7 @@ export default function NexusConsole() {
         </section>
       )}
       {tab === "Gemini Public" && <GeminiPublic disabled={disabled} />}
+      {tab === "Sales & Agents" && <AgentOperations disabled={disabled} />}
       {tab === "Foundation" && <NexusFoundation disabled={disabled} />}
       {tab === "Daily brief" && <DailyBrief disabled={disabled} />}
       {tab === "Co-hosting" && (

@@ -24,6 +24,7 @@ if (!process.env.GW_SYNC_TEST_ROOT) {
 // An isolated inbox lets browser tests use the real signed receiver. Never
 // inherit live inbox settings or point this fixture at an external service.
 process.env.GW_SYNC_TEST_INBOX_KEY ||= randomBytes(32).toString("hex");
+process.env.GW_SYNC_TEST_PROSPECT_KEY ||= randomBytes(32).toString("hex");
 const fixtureInboxCompany = "playwright-inbox-fixture";
 export default defineConfig({
   testDir: "./tests",
@@ -50,6 +51,10 @@ export default defineConfig({
     // Always isolate the sync test host from a developer’s running session.
     reuseExistingServer: false,
     env: {
+      NEXUS_OPERATIONS_ENV: "test",
+      NEXUS_PROSPECT_INTAKE_KEYS: JSON.stringify({
+        "gulf-wing-cohosting": process.env.GW_SYNC_TEST_PROSPECT_KEY,
+      }),
       GW_SYNC_DATA_DIR: process.env.GW_SYNC_TEST_ROOT!,
       GULF_WING_COMPANY_ID: fixtureInboxCompany,
       GULF_WING_INTEGRATION_KEY: process.env.GW_SYNC_TEST_INBOX_KEY!,
