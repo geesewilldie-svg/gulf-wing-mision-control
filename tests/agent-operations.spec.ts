@@ -1,7 +1,6 @@
 import { startCompanion } from "../lib/operations/companion.mjs";
 import { Operations } from "../lib/operations/store.mjs";
 import { runOnce } from "../lib/operations/worker.mjs";
-import { mkdtempSync } from "node:fs";
 import { test, expect, type Cookie } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -340,7 +339,7 @@ test("Nexus assistant reads operations locally without a model or cross-workspac
 });
 
 test("signed local companion runs isolated browser input and Escape revokes the actual session", async () => {
-  const store = new Operations(mkdtempSync("/workspace/ops-browser-bridge-"));
+  const store = new Operations(test.info().outputPath("companion-data"));
   let companion: any;
   try {
     store.command(

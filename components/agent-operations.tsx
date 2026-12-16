@@ -596,7 +596,8 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
                 <h3>Approval queue</h3>
                 {!data.approvals.length && <p>No pending approvals.</p>}
                 {data.approvals.map((a: any) => {
-                  const j = data.jobs.find((j: any) => j.id === a.job);
+                  const j =
+                    a.jobDetails || data.jobs.find((j: any) => j.id === a.job);
                   return (
                     <article key={a.id}>
                       <h4>

@@ -3,7 +3,7 @@ import { commandGate, pinnedLookup } from "../../lib/operations/bridge.mjs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { Operations } from "../../lib/operations/store.mjs";
 import { parseCSV, date, hash } from "../../lib/operations/csv.mjs";
@@ -25,8 +25,10 @@ import { runOnce } from "./worker.mjs";
 import { spawn } from "node:child_process";
 const tenant = "gulf-wing-cohosting";
 process.env.NEXUS_OPERATIONS_ENV = "test";
+const testRoot = path.join(process.cwd(), "artifacts", "operations-tests");
+mkdirSync(testRoot, { recursive: true, mode: 0o700 });
 function fixture(t) {
-  const root = mkdtempSync("/workspace/ops-test-");
+  const root = mkdtempSync(path.join(testRoot, "case-"));
   const s = new Operations(root);
   t.after(() => s.close());
   return s;
@@ -948,7 +950,7 @@ test("director coordinates deduplicated child reviews without bypassing agent ap
   );
 });
 test("concurrent first-start migrations and pilot seeding produce one consistent schema", async () => {
-  const root = mkdtempSync("/workspace/ops-first-start-");
+  const root = mkdtempSync(path.join(testRoot, "first-start-"));
   const launch = () =>
     new Promise((resolve, reject) => {
       const c = spawn(
@@ -1009,4 +1011,24 @@ test("import review tokens cannot be replayed into another empty company", (t) =
     /changed/,
   );
   assert.equal(s.snapshot("other-import-company").leads.length, 0);
+});
+test("every pending approval retains exact reviewable job details beyond the recent activity window", (t) => {
+  const s = fixture(t);
+  for (let i = 0; i < 110; i++)
+    s.enqueue(
+      tenant,
+      "director",
+      "summary",
+      {},
+      "approval-window-" + i,
+      "owner",
+    );
+  const snapshot = s.snapshot(tenant);
+  assert.equal(snapshot.jobs.length, 100);
+  assert.equal(snapshot.approvals.length, 110);
+  assert.ok(
+    snapshot.approvals.every(
+      (a) => a.jobDetails.id === a.job && a.jobDetails.tenant === tenant,
+    ),
+  );
 });
