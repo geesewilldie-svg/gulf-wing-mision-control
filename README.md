@@ -248,11 +248,12 @@ implementation. A chat subscription is not assumed to include API access.
 
 Co-hosting supports saved Lead / Property / Job records, status changes and draft
 cost-plus-margin estimates. Direct cost = hours × wage × (1 + burden percentage)
-+ other direct costs; draft price = cost / (1 − gross margin). It is not markup.
-Taxes, scope-specific overhead, licensing, travel, legal terms and acceptance need
-review before issuing a quote. No quote is sent from this app. The supplied plan's
-unlicensed scope excludes rental advertising, rates, reservations, rent collection
-and security deposits. These functions are not activated by this implementation.
+
+- other direct costs; draft price = cost / (1 − gross margin). It is not markup.
+  Taxes, scope-specific overhead, licensing, travel, legal terms and acceptance need
+  review before issuing a quote. No quote is sent from this app. The supplied plan's
+  unlicensed scope excludes rental advertising, rates, reservations, rent collection
+  and security deposits. These functions are not activated by this implementation.
 
 Marketing stores proposed total/channel budget allocations; channel totals cannot
 exceed the proposed total. The $500 starting total is a planning assumption, not a
@@ -351,7 +352,6 @@ A voiced turn has a 30-second limit; silence alone is discarded. Background nois
 
 Conversation tests use synthetic microphone levels, transcription, model replies and audio playback. They verify the automatic follow-up cycle, microphone release during speech, bounded context, stop cancellation and history validation; they do not measure real microphone recognition quality or voice latency on your laptop.
 
-
 ### Co-hosting daily operations and your wife's devices
 
 See the [day-one Windows setup and operating guide](docs/cohosting-day-one.md) for the complete intake → estimate → accepted job → checklist workflow and morning acceptance check.
@@ -361,7 +361,6 @@ This release adds contact/address intake, editing, service catalog, dated/assign
 The Ask Nexus importer now reads PDF, XLSX, JSON, Markdown and text directly on the laptop, with bounded uploads and source page/sheet references. It merges unrelated files; same-name reimports replace their uploaded sections. Originals are untouched and source documents are never committed. Cached workbook formulas are not recalculated. Nexus can search saved operating records as well as imported documents; model answers remain subject to source verification.
 
 Run `npm.cmd run ready` from a spare PowerShell tab for a local setup report. In Nexus, **Family / team device access** shows private laptop addresses and explains pairing a phone or Chromebook on the same trusted Wi-Fi. Typed business workflows work there; remote microphone access requires HTTPS. The laptop must remain awake and running. Outside access, HTTPS provisioning, named accounts, live ads, accounting, invoicing and payments are not installed or implied.
-
 
 ### Background personal assistant (Windows)
 
@@ -434,3 +433,7 @@ Selected laptop folders and Obsidian: [read-only setup, refresh, search and sour
 Google accounts, Drive, Docs and Sheets: [multi-account read-only setup and selected snapshots](docs/google-workspace.md). Existing Calendar credentials are retained; authorize additional scopes/accounts locally.
 
 Gemini free-tier setup: [Gemini Public, isolated from private business context](docs/gemini-public.md). Run `Setup-Nexus-Gemini.cmd` on Windows, enter the key privately, and use the dedicated Gemini Public tab. Billing stays unchanged.
+
+## Agent Operations and Sales
+
+The authenticated Nexus **Sales & Agents** tab adds company-scoped local agent jobs, approvals, pause/stop controls, government CSV prospect imports, reviewed duplicate handling, scoring, assisted drafts, signed website intake and an opt-in isolated browser companion. Start its persistent worker with `npm run operations:worker` using the same private data root/environment as the web server. No paid provider or live outreach is activated. See [setup and operator runbook](docs/agent-operations/operator-runbook.md), [capability limits](docs/agent-operations/implementation-status.md) and [test evidence](docs/agent-operations/verification.md).

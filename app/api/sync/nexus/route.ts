@@ -1,3 +1,7 @@
+import {
+  operationsIntent,
+  conversationOperations,
+} from "@/lib/server/conversation-operations";
 import { offlineHistoryIntent } from "@/lib/offline-history-intent";
 import { conversationOfflineHistory } from "@/lib/server/conversation-offline-history";
 import { offlineSourceIntent } from "@/lib/offline-source-intent";
@@ -217,6 +221,11 @@ export async function POST(request: Request) {
           data.resetHistory === true,
       });
     };
+    if (operationsIntent(body.query)) {
+      if (!["auto", "local"].includes(body.mode as string))
+        throw new SyncError(403, "Sales operations status is local only.");
+      return reply(conversationOperations(workScope));
+    }
     const offlineHistoryCommand = offlineHistoryIntent(body.query);
     if (offlineHistoryCommand) {
       if (!["auto", "local"].includes(body.mode as string))

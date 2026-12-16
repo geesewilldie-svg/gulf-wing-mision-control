@@ -1,0 +1,18 @@
+{
+  "review_base": "8f5c75e249261de574ebb552792b9ff173fa3987",
+  "implementation_commit": "797b305ed0e7ebd009db38ef96703cd37c5139bd",
+  "core_passed": 41,
+  "focused_browser_passed": 12,
+  "build": "passed",
+  "types": "passed",
+  "scoped_lint": "passed; tool deprecation notice",
+  "live_deployment": false,
+  "new_paid_services": false,
+  "log_sha256": {
+    "core": "a8ccac2a692a8ff5db63b17d75d06b8e2889982d046602a4887efe8a1a72a7cd",
+    "browser": "4f4503f40345f6be3afdd741c781d4d697421e786b966b25263f0615b27d5d1d",
+    "build": "ed29a98081264299d86ed689aea2eb380135b2c72bf77db6bf5074fd3b3b65eb",
+    "types": "7bf6e5995a1d1344a97c6ea41846478b388bfb7e59b71242ac7b85dff5b158a1",
+    "lint": "d4568068bf6f4cf3c9cb08479ab057cdb08105078c36a04bd0c6d6a7434dc314"
+  }
+}

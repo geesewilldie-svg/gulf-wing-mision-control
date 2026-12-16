@@ -1,0 +1,39 @@
+{
+  "implementation_commit": "a3b4230fdba25d7c8bce09e2cfe27cdd1a791252",
+  "base_commit": "42d7945ca5587145bc91e6ccc65395777c5c1d3f",
+  "branch": "codex/nexus-agent-operations",
+  "checks": {
+    "operations_security_recovery": {
+      "passed": 37,
+      "failed": 0
+    },
+    "broader_desktop_mobile_regressions": {
+      "passed": 94,
+      "failed": 0,
+      "source_commit": "74e69db"
+    },
+    "final_focused_desktop_mobile": {
+      "passed": 12,
+      "failed": 0
+    },
+    "production_webpack_build": "passed; existing unpdf import.meta warning",
+    "typescript": "passed",
+    "scoped_javascript_eslint": "passed",
+    "connections_launcher_receiver_commands": "passed"
+  },
+  "live_activities": {
+    "deployed": false,
+    "windows_installed": false,
+    "live_accounts_created": false,
+    "live_outreach_sent": false,
+    "additional_paid_services_activated": false
+  },
+  "log_sha256": {
+    "operations-tests.log": "6cd14bf42a20c248c932da8f6299d9a8ad3417c815532e662c544c9b3668b0b1",
+    "operations-regressions-final.log": "7c20457061bbe788750b517b612951f2b654a3e4238137bd66cb13fb19032161",
+    "operations-smoke-final.log": "ef5ba81cf88dd8f9fae74517b5991e329261550692329d54eb2b08559144e71f",
+    "operations-build.log": "c887ebdcf8a9b432ef0067d10f8988473671fdd5dd80dfb11eea7010bb5b7886",
+    "operations-types.log": "7bf6e5995a1d1344a97c6ea41846478b388bfb7e59b71242ac7b85dff5b158a1",
+    "operations-lint.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}
