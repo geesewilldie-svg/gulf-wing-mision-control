@@ -24,7 +24,9 @@
     "operations:companion": "node scripts/operations/companion.mjs",
     "test:operations": "node --test --test-isolation=none scripts/operations/*.test.mjs",
     "operations:backup": "node scripts/operations/backup.mjs",
-    "operations:wallpaper": "node scripts/operations/wallpaper.mjs"
+    "operations:wallpaper": "node scripts/operations/wallpaper.mjs",
+    "core:intelligence": "node scripts/core/distributed-intelligence.mjs",
+    "test:core-intelligence": "node --test scripts/core/distributed-intelligence.test.mjs"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
@@ -51,3 +53,4 @@
     "node": ">=24.0.0"
   }
 }
+
