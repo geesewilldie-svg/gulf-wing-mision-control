@@ -93,7 +93,7 @@ function approve(s, j) {
 }
 test("fresh non-destructive schema creates pilot, all workers and channels with private backup", (t) => {
   const s = fixture(t);
-  assert.equal(s.snapshot(tenant).agents.length, 20);
+  assert.equal(s.snapshot(tenant).agents.length, 21);
   assert.ok(s.list(tenant, "channel").length > 20);
   assert.equal(s.tenant(tenant).budget, 0);
   assert.ok(
@@ -965,7 +965,7 @@ test("concurrent first-start migrations and pilot seeding produce one consistent
         [
           "--input-type=module",
           "-e",
-          "import {Operations} from './lib/operations/store.mjs';const s=new Operations(process.argv[1]);if(s.snapshot('gulf-wing-cohosting').agents.length!==20)throw Error('Invalid seed');s.close();",
+          "import {Operations} from './lib/operations/store.mjs';const s=new Operations(process.argv[1]);if(s.snapshot('gulf-wing-cohosting').agents.length!==21)throw Error('Invalid seed');s.close();",
           root,
         ],
         {
