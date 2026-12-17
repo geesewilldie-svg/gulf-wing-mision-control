@@ -111,7 +111,8 @@ export default function Presentation() {
                 {active.name} <small>{active.role}</small>
               </strong>
             </div>
-            <HolographicCore selected={active.name} onSelect={setSelected} />
+            <HolographicCore selected={active.name} onSelect={setSelected}
+              agentsEnabled={sync.mode === "shared" && !sync.needsPair} />
           </section>
         )}
         {showMissions && (

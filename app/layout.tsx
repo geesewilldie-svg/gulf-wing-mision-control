@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./nexus-spacing.css";
 import "./nexus-theme.css";
+import "./neural-agent-network.css";
 import { WorkspaceProvider } from "@/components/workspace-provider";
 import NexusAssistant from "@/components/nexus-assistant";
 export const viewport: Viewport = { themeColor: "#050a1d" };

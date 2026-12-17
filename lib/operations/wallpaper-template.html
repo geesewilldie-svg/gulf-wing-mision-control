@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS Core Neural Agent Network</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#02060d;color:#e1f4ff;font-family:system-ui,sans-serif}
+canvas{display:block;width:100vw;height:100vh}header{position:fixed;left:24px;top:20px;letter-spacing:1.8px;font-weight:650;text-shadow:0 0 12px #25c5ff}
+footer{position:fixed;bottom:14px;left:24px;max-width:calc(100vw - 48px);font-size:12px;color:#a2bacd;background:#061222c9;padding:8px 12px;border-radius:5px}
+#roster{position:fixed;right:16px;top:16px;background:#061321d4;border:1px solid #345a73;border-radius:7px;padding:12px;width:min(250px,30vw);font-size:12px}
+#roster h2{font-size:13px;margin:0 0 10px;color:#c7efff}#names{display:grid;gap:5px;max-height:35vh;overflow:hidden}
+.name{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere}.dot{width:7px;height:7px;flex:none;border-radius:50%}
+#motion{position:fixed;top:16px;left:24px;margin-top:28px;color:#d6f0ff;background:#0c2235;border:1px solid #426781;border-radius:5px;padding:8px;font:12px system-ui}
+@media(max-width:700px){#roster{width:190px;top:70px;right:8px}header{left:12px;font-size:13px}footer{left:12px;font-size:10px}}
+</style></head><body>
+<canvas id="network" role="img" aria-label="NEXUS neural network"></canvas>
+<header>NEXUS CORE · NEURAL NETWORK</header><button id="motion" type="button">Pause motion</button>
+<aside id="roster"><h2>Agent roster</h2><div id="names"></div></aside>
+<footer id="status">Waiting for local registry export…</footer>
+<script src="neural-renderer.js"></script>
+<script>
+const canvas=document.getElementById("network"),ctx=canvas.getContext("2d"),status=document.getElementById("status");
+const motion=document.getElementById("motion"),names=document.getElementById("names"),reduced=matchMedia("(prefers-reduced-motion: reduce)");
+let graph=null,w=0,h=0,last=0,time=0,paused=false,page=0,loadedStamp="",loading=false;
+function roster(){
+  if(!graph)return;
+  names.replaceChildren();
+  const all=graph.nodes.filter(n=>n.group==="agent"||n.group==="subagent");
+  const size=Math.max(4,Math.floor(innerHeight*.31/22)),pages=Math.max(1,Math.ceil(all.length/size));
+  page%=pages;
+  for(const n of all.slice(page*size,(page+1)*size)){
+    const row=document.createElement("div");row.className="name";
+    const dot=document.createElement("span");dot.className="dot";dot.style.background=palette[n.group];
+    const label=document.createElement("span");label.textContent=n.label+(n.group==="subagent"?" · child":"");
+    row.append(dot,label);names.append(row);
+  }
+  const caption=document.createElement("div");caption.textContent="Page "+(page+1)+" / "+pages;names.append(caption);
+}
+function statusText(){
+  if(!graph)return;
+  const count=graph.nodes.filter(n=>n.group==="agent"||n.group==="subagent").length,
+    children=graph.nodes.filter(n=>n.group==="subagent").length,
+    fresh=Date.now()-Date.parse(graph.generatedAt)<45000;
+  status.textContent=count+" registered workers · "+children+" sub-agents · "+graph.environment+
+    " environment · "+(fresh?(graph.workerOnline?"Worker online":"Worker offline"):"Last known snapshot; export not refreshing")+
+    " · sparks show links, not live activity";
+  canvas.setAttribute("aria-label","NEXUS Core network showing "+graph.nodes.length+" connected nodes");
+}
+function refresh(){
+  if(loading)return;
+  loading=true;const script=document.createElement("script");script.src="agent-graph.js?rev="+Date.now();
+  const complete=()=>{loading=false;script.remove();statusText()};
+  script.onload=()=>{try{
+    const next=normalizeGraph(window.NEXUS_AGENT_GRAPH);
+    if(next.generatedAt!==loadedStamp){
+      graph=next;loadedStamp=next.generatedAt;roster();render();
+    }
+  }catch{}complete()};
+  script.onerror=complete;document.head.appendChild(script);
+}
+function render(){
+  if(graph)drawNetwork(ctx,graph,"Core",w,h,time,"",!paused&&!reduced.matches);
+}
+function resize(){w=innerWidth;h=innerHeight;const d=Math.min(devicePixelRatio||1,1.5);canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0);render();roster()}
+function update(){motion.textContent=paused||reduced.matches?"Resume motion":"Pause motion";motion.disabled=reduced.matches;render()}
+motion.addEventListener("click",()=>{paused=!paused;update()});reduced.addEventListener("change",update);
+addEventListener("resize",resize);document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});resize();refresh();update();
+setInterval(refresh,10000);setInterval(()=>{page++;roster();statusText()},8000);
+function tick(now){if(!document.hidden&&!paused&&!reduced.matches&&now-last>100){time+=Math.min(.12,(now-last)/1000);last=now;render()}requestAnimationFrame(tick)}
+requestAnimationFrame(tick);
+</script></body></html>

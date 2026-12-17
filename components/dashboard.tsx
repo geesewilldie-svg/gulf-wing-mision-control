@@ -376,6 +376,7 @@ export default function Dashboard() {
               <HolographicCore
                 selected={selected}
                 onSelect={setSelected}
+                agentsEnabled={sync.mode === "shared" && !sync.needsPair}
                 filesEnabled={
                   sync.mode === "shared" &&
                   sync.role === "controller" &&

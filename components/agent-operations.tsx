@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import AcquisitionConnections from "./acquisition-connections";
 type Snapshot = Record<string, any>;
 export default function AgentOperations({ disabled }: { disabled: boolean }) {
   const [company, setCompany] = useState("gulf-wing-cohosting"),
@@ -187,6 +188,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       </section>
       {data && (
         <>
+          {section === "Dashboard" && <AcquisitionConnections key={company} tenant={company} />}
           {section === "Dashboard" && (
             <section className="nexus-card">
               <h3>Executive sales dashboard</h3>

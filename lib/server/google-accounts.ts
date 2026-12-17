@@ -41,7 +41,7 @@ async function atomic(name: string, value: unknown) {
     await fs.rm(temp, { force: true });
   }
 }
-async function oauthConfig() {
+export async function oauthConfig() {
   try {
     const c = JSON.parse(await fs.readFile(file("google-oauth.json"), "utf8"));
     if (
