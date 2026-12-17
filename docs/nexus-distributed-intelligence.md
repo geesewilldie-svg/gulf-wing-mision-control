@@ -77,3 +77,6 @@ Before broadening beyond these synthetic checks, require a trusted private
 worker or separately reviewed public-purpose policy and workload API,
 per-host/cluster-wide quotas, consent, cancellation, release checks, and
 explicit production approval.
+
+See [the private compute grid development increment](./nexus-private-compute-grid.md)
+for the shared owner-authorized node registry and non-executing placement lab.
