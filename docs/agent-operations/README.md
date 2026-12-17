@@ -37,3 +37,6 @@ A draft requires a qualified/reviewed lead (50+), a conversation owner, and no o
 
 
 See [the follow-up security review](security-review.md) for approval revocation on stop and request-bound, size-limited signed browser replies.
+
+## Content Marketing
+See [Content Marketing Agent](content-marketing.md) for the private bilingual wording and compliance handoff workflow.
