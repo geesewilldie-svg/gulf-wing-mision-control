@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import AcquisitionConnections from "./acquisition-connections";
+import ClientSuccess from "./client-success";
 type Snapshot = Record<string, any>;
 export default function AgentOperations({ disabled }: { disabled: boolean }) {
   const [company, setCompany] = useState("gulf-wing-cohosting"),
@@ -169,6 +170,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
           {[
             "Dashboard",
             "Lead radar & CRM",
+            "Client success",
             "Import records",
             "Inbox & drafts",
             "Agents & jobs",
@@ -189,6 +191,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       {data && (
         <>
           {section === "Dashboard" && <AcquisitionConnections key={company} tenant={company} />}
+          {section === "Client success" && data.clientSuccess && <ClientSuccess key={company} data={data.clientSuccess} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="client-success"))} agent={data.agents.find((a:any)=>a.id==="client-success")} />}
           {section === "Dashboard" && (
             <section className="nexus-card">
               <h3>Executive sales dashboard</h3>
