@@ -1,5 +1,7 @@
 # NEXUS Client Acquisition
 
+**Updated development contract:** See [Autonomous acquisition and sub-agents](acquisition-autonomy.md) for the subsequent native Gmail adapter, campaign-gated automation, source verification, and delegated sub-agents. The original assisted-only increment below remains available when no campaign is authorized; its earlier adapter limitations do not describe the new fixture-tested native adapter.
+
 **Development increment; not deployed.** A company-scoped worker in the existing Agent Operations / Sales workspace. Existing jobs, CRM, policy, approved offers, worker leases, and audit stay authoritative.
 
 ## What the worker does
