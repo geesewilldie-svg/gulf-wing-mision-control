@@ -80,6 +80,7 @@ export default function ScreenPad() {
           <HolographicCore
             selected={workspace.selected}
             onSelect={select}
+            agentsEnabled={sync.mode === "shared" && !sync.needsPair}
             filesEnabled={
               sync.mode === "shared" &&
               sync.role === "controller" &&

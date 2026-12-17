@@ -1,0 +1,19 @@
+# NEXUS unified agent network and native connections
+
+Development-only checkpoint, $0 additional software budget. No production rollout or campaign activation is implied.
+
+## One registry, four views
+
+Core, Galaxy and Graph read `/api/sync/agent-graph` on the isolated paired host. A display can read only graph metadata; the controller-only operations route retains private CRM records and mutations. Each registered company has its own namespaced parent/child identities, including recursively created and named sub-agents. Names need not be unique. All nodes are represented as points; search and select any label in the full roster. Actual worker leases and heartbeat determine active status. Spark motion is illustrative connectivity. Legacy visual roles and planned Facebook roles are marked accordingly, not counted as verified workers.
+
+## Wallpaper (existing Lively installation, no extra service)
+
+On the approved NEXUS host, set the same `GW_SYNC_DATA_DIR` and `NEXUS_OPERATIONS_ENV` as the host server/worker. Use an **isolated** test environment before installing on the live desktop. In PowerShell, choose an absolute new directory, then run `npm run operations:wallpaper -- "C:\path\to\new-nexus-wallpaper"`. The generated directory is a self-contained HTML wallpaper with `LivelyInfo.json`, `index.html`, local renderer and snapshot. Import the project into the already installed Lively app, verify the preview and identify the actual installed project path (Lively may copy imported files). Set `NEXUS_WALLPAPER_EXPORT_DIR` to that exact, approved project directory for the existing operations worker and restart the worker only when authorized. It refreshes the graph every 15 seconds; wallpaper reads the local snapshot every 10 seconds. Rotate through all names in the roster. A stale export is plainly labeled. No network/CDN/credentials/CRM data are used by the wallpaper. Do not overwrite an unrelated existing wallpaper or use test fixture data on a live desktop. A local export is visible to someone viewing that desktop; select appropriate company/agent names.
+
+## Live Gmail and search prerequisites
+
+Use the existing Google OAuth client configuration, on `http://localhost:3000/nexus`, not an existing Calendar/Drive refresh token. Save the intended company's business mailbox in Operations Settings. In the Executive dashboard, click **Connect company Gmail**. The separate consent flow requests Gmail read plus send permissions and verifies both the Google identity and Gmail profile match. It writes only encrypted credentials under reference `acquisition-gmail`, does not authorize a campaign or send. Existing Google Calendar/Drive credentials are untouched. Click **Verify mailbox (no send)** to check account identity. The Google Cloud project must have Gmail API enabled and may require Google OAuth verification or test-user setup; stop rather than incur any unexpected charge. In test mode all live probes and consent are disabled.
+
+For prospect search, provision a genuinely free, local SearXNG instance on an explicitly selected loopback port, enable JSON format, set `GW_NEXUS_SEARXNG_PORT` and `NEXUS_ACQUISITION_SEARCH=enabled` for the existing worker/host, then click **Verify local search**. The check uses a fixed non-business query and never sends a message. Search results remain candidates; evidence verification remains separate. No free external service is assumed and no subscription is created.
+
+Use a self-test mailbox and verified scope before enabling `NEXUS_ACQUISITION_LIVE`; campaign authorization remains distinct, tenant-bound and limited. Review offers, territory, opt-outs, limits, sender, postal address and channel rules. No production merge, send, or activation until the owner authorizes the deployment and campaign scope. Keep existing launch and cost safeguards.

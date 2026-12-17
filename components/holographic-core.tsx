@@ -1,5 +1,6 @@
 "use client";
 import NexusFileGalaxy from "./nexus-file-galaxy";
+import NeuralAgentNetwork from "./neural-agent-network";
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -166,10 +167,12 @@ export default function HolographicCore({
   selected,
   onSelect,
   filesEnabled = false,
+  agentsEnabled = false,
 }: {
   selected: string;
   onSelect: (name: string) => void;
   filesEnabled?: boolean;
+  agentsEnabled?: boolean;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
@@ -505,6 +508,7 @@ export default function HolographicCore({
           </button>
         </div>
       </div>
+      <NeuralAgentNetwork enabled={agentsEnabled} mode={mode} paused={paused} />
       {mode === "Galaxy" ? (
         <NexusFileGalaxy enabled={filesEnabled} />
       ) : (

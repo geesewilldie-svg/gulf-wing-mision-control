@@ -1,0 +1,21 @@
+.neural-registry{min-width:0;max-width:100%;margin:var(--nexus-space-4,16px) 0;padding:var(--nexus-space-3,12px);border:1px solid #274b61;border-radius:9px;background:#07121f}
+.neural-registry-header{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--nexus-space-3,12px);flex-wrap:wrap}
+.neural-registry-header h3{margin:0;color:#d6ecf8;font-size:15px}
+.neural-registry-header p,.neural-registry-note{margin:5px 0;color:#91adbf;font-size:11px;line-height:1.45}
+.neural-registry-state{color:#8bd8f3;font-size:11px;line-height:1.5}
+.neural-registry-canvas{display:block;width:100%;height:clamp(260px,44dvh,440px);border-radius:6px;margin:var(--nexus-space-3,12px) 0;cursor:crosshair}
+.neural-registry-detail{display:grid;gap:4px;padding:var(--nexus-space-2,8px);border-left:2px solid #51d3f0;overflow-wrap:anywhere}
+.neural-registry-detail strong{color:#e1f4ff;font-size:14px}
+.neural-registry-detail span{font-size:12px;color:#aabfd0}
+.neural-registry-search{display:grid;gap:var(--nexus-space-2,8px);margin:var(--nexus-space-3,12px) 0;color:#a6c0d0;font-size:12px}
+.neural-registry-search input{width:100%;min-width:0;min-height:44px;padding:8px 12px;color:#e2f4ff;border:1px solid #36556a;border-radius:6px;background:#081b2c}
+.neural-registry-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;max-height:248px;overflow:auto;overscroll-behavior:contain;padding:2px}
+.neural-registry-roster button{color:#dcebf5;display:flex;text-align:left;align-items:center;gap:8px;min-width:0;min-height:44px;padding:8px;border-radius:5px;border:1px solid #203b51;background:#0b1a2a}
+.neural-registry-roster button[aria-pressed=true]{border-color:#62d9fa;background:#102d40}
+.neural-registry-roster button span:last-child{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere}
+.neural-registry-roster button strong{font-size:12px;line-height:1.3}
+.neural-registry-roster button small{font-size:10px;color:#9cb3c6;line-height:1.3}
+.neural-registry-dot{flex:none;width:9px;height:9px;border-radius:50%;box-shadow:0 0 8px #90d8ee66}
+.holo-expanded:has(.neural-registry){overflow:auto}
+.neural-registry button:focus-visible,.neural-registry input:focus-visible{outline:2px solid #72def5;outline-offset:2px}
+@media(max-width:700px){.neural-registry{padding:8px}.neural-registry-canvas{height:270px}.neural-registry-roster{max-height:210px}}
