@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import AcquisitionConnections from "./acquisition-connections";
 import ClientSuccess from "./client-success";
+import CampaignCompliance from "./campaign-compliance";
 type Snapshot = Record<string, any>;
 export default function AgentOperations({ disabled }: { disabled: boolean }) {
   const [company, setCompany] = useState("gulf-wing-cohosting"),
@@ -171,6 +172,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
             "Dashboard",
             "Lead radar & CRM",
             "Client success",
+            "Campaign compliance",
             "Import records",
             "Inbox & drafts",
             "Agents & jobs",
@@ -192,6 +194,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
         <>
           {section === "Dashboard" && <AcquisitionConnections key={company} tenant={company} />}
           {section === "Client success" && data.clientSuccess && <ClientSuccess key={company} data={data.clientSuccess} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="client-success"))} agent={data.agents.find((a:any)=>a.id==="client-success")} />}
+          {section === "Campaign compliance" && data.campaignCompliance && <CampaignCompliance key={company} data={data.campaignCompliance} leads={data.leads} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="campaign-compliance"))} agent={data.agents.find((a:any)=>a.id==="campaign-compliance")} />}
           {section === "Dashboard" && (
             <section className="nexus-card">
               <h3>Executive sales dashboard</h3>
