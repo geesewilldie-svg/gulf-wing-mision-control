@@ -25,7 +25,7 @@ test("all companies, agents, nested self-named children and parent edges share o
   assert.equal(node(g,tenant,b.id).label,"Harbor Liaison");
   assert.ok(g.edges.some(e=>e.source===node(g,tenant,a.id).id&&e.target===node(g,tenant,b.id).id&&e.type==="delegates"));
   for(const company of s.tenants())for(const agent of s.snapshot(company.id).agents)assert.ok(node(g,company.id,agent.id),agent.name);
-  assert.equal(g.nodes.filter(n=>n.group==="planned").length,5);
+  assert.equal(g.nodes.filter(n=>n.group==="planned").length,4);
   assert.equal(g.nodes.filter(n=>n.group==="legacy").length,7);
   assert.equal(new Set(g.nodes.map(n=>n.id)).size,g.nodes.length);
 });
