@@ -1,0 +1,10 @@
+# Recruitment Agent
+Scope: zero-cost internal applicant-response tracking. Four specialists: Messenger Applicant Monitor, Group Response Monitor, Applicant Intake Coordinator, Interview & Follow-up Draft Coordinator. All share the same registry, Core, Galaxy, Graph and wallpaper. Available specialists become registered when delegated.
+
+**Provider coverage:** no live Facebook/Messenger polling or delivery adapter is connected. The paired Controller records genuine inbound response evidence after authorized inspection of existing account/group access. Use opaque reference keys (not raw messages, names or sensitive data). The same account/channel/event deduplicates; conflicting evidence is rejected. Same applicant key groups responses only when a Controller has verified identity. Recruitment campaign linkage is optional and revision-scoped.
+
+The root and specialists produce internal summaries. Unknowns are not inferred. Work area, role and stated language are descriptive only, never candidate scores or eligibility signals. Review means an inquiry was reviewed, not a hiring decision. English/Spanish templates are private drafts; a withdrawal blocks drafts across the applicant reference, newer messages supersede older drafts, and unconfirmed language requires review. No sends, posting, joining groups, employment decisions, offers, interview bookings, or new costs. The existing Campaign Manager can queue an explicitly confirmed internal recruitment summary handoff under independent agent policy.
+
+Controller navigation: Agent Operations → Recruitment. Record an authorized inbound response, run review, mark reviewed and prepare private response drafts. Credentials and full source messages remain in their original platforms. Live provider integration requires separately verified access and permission.
+
+Verification: six isolated Recruitment tests and 39 existing graph, campaign and specialist regression tests passed (45 total). Full application build, browser verification and live provider connectivity are separate gates.

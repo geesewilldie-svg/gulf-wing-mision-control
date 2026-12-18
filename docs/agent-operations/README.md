@@ -40,3 +40,6 @@ See [the follow-up security review](security-review.md) for approval revocation 
 
 ## Content Marketing
 See [Content Marketing Agent](content-marketing.md) for the private bilingual wording and compliance handoff workflow.
+
+## Recruitment
+See [Recruitment Agent](recruitment.md) for assisted applicant inbox and private response drafts.

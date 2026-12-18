@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import AcquisitionConnections from "./acquisition-connections";
 import ClientSuccess from "./client-success";
+import RecruitmentOperations from "./recruitment-operations";
 import CampaignCompliance from "./campaign-compliance";
 type Snapshot = Record<string, any>;
 export default function AgentOperations({ disabled }: { disabled: boolean }) {
@@ -172,6 +173,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
             "Dashboard",
             "Lead radar & CRM",
             "Client success",
+            "Recruitment",
             "Campaign compliance",
             "Import records",
             "Inbox & drafts",
@@ -193,6 +195,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       {data && (
         <>
           {section === "Dashboard" && <AcquisitionConnections key={company} tenant={company} />}
+          {section === "Recruitment" && data.recruitment && <RecruitmentOperations key={company} data={data.recruitment} plans={data.campaignManager?.plans??[]} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="recruitment"))} agent={data.agents.find((a:any)=>a.id==="recruitment")} />}
           {section === "Client success" && data.clientSuccess && <ClientSuccess key={company} data={data.clientSuccess} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="client-success"))} agent={data.agents.find((a:any)=>a.id==="client-success")} />}
           {section === "Campaign compliance" && data.campaignCompliance && <CampaignCompliance key={company} data={data.campaignCompliance} leads={data.leads} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="campaign-compliance"))} agent={data.agents.find((a:any)=>a.id==="campaign-compliance")} />}
           {section === "Dashboard" && (
