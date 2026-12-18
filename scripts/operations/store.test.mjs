@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { Operations } from "../../lib/operations/store.mjs";
+import { agents } from "../../lib/operations/catalog.mjs";
 import { parseCSV, date, hash } from "../../lib/operations/csv.mjs";
 import {
   saveSecret,
@@ -93,7 +94,7 @@ function approve(s, j) {
 }
 test("fresh non-destructive schema creates pilot, all workers and channels with private backup", (t) => {
   const s = fixture(t);
-  assert.equal(s.snapshot(tenant).agents.length, 22);
+  assert.deepEqual(s.snapshot(tenant).agents.map((agent) => agent.id).sort(), agents.map(([id]) => id).sort());
   assert.ok(s.list(tenant, "channel").length > 20);
   assert.equal(s.tenant(tenant).budget, 0);
   assert.ok(
@@ -965,7 +966,7 @@ test("concurrent first-start migrations and pilot seeding produce one consistent
         [
           "--input-type=module",
           "-e",
-          "import {Operations} from './lib/operations/store.mjs';const s=new Operations(process.argv[1]);if(s.snapshot('gulf-wing-cohosting').agents.length!==22)throw Error('Invalid seed');s.close();",
+          "import {Operations} from './lib/operations/store.mjs';import {agents} from './lib/operations/catalog.mjs';const s=new Operations(process.argv[1]);if(JSON.stringify(s.snapshot('gulf-wing-cohosting').agents.map(a=>a.id).sort())!==JSON.stringify(agents.map(a=>a[0]).sort()))throw Error('Invalid seed');s.close();",
           root,
         ],
         {
