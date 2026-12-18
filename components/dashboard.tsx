@@ -358,7 +358,7 @@ export default function Dashboard() {
             </div>
           </div>
           <section
-            className="network-panel panel neural-deck"
+            className={`network-panel panel neural-deck ${sync.mode === "shared" && !sync.needsPair ? "neural-deck-paired" : ""}`}
             id="network"
             aria-label="AI agent network"
           >
@@ -370,7 +370,7 @@ export default function Dashboard() {
                   <p>Your ventures. Your agents. One command core.</p>
                 </div>
                 <span className="network-pill">
-                  <Radio size={12} /> DEMO SYSTEM
+                  <Radio size={12} /> {sync.mode === "shared" && !sync.needsPair ? "PAIRED REGISTRY" : "PAIR TO VIEW AGENTS"}
                 </span>
               </div>
               <HolographicCore
@@ -389,7 +389,7 @@ export default function Dashboard() {
               aria-label="Selected agent details"
             >
               <div className="console-kicker">
-                <Radio size={13} /> AGENT UPLINK <span>DEMO</span>
+                <Radio size={13} /> ILLUSTRATIVE PROVIDER <span>DEMO</span>
               </div>
               <div className="console-identity">
                 <span

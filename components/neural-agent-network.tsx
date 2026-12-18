@@ -68,16 +68,17 @@ export default function NeuralAgentNetwork({enabled,mode,paused=false}:{enabled:
     frame=requestAnimationFrame(tick);
     return()=>{observer.disconnect();motion.removeEventListener("change",render);cancelAnimationFrame(frame);};
   },[graph,mode,paused,motionPaused,selected]);
-  if(!enabled)return null;
+  if(!enabled)return <section className="neural-registry" aria-label={mode+" agent network"}><h3>Agent network</h3><p role="status">Pair with the local NEXUS host to view your registered agents and neural connections. The demo below is not your agent registry.</p><a href="/nexus">Open device connection settings</a></section>;
   if(!graph)return <section className="neural-registry" aria-label={mode+" agent network"}>
     <p role="status">{error||"Loading the registered agent network…"}</p>
   </section>;
   const agents=graph.nodes.filter(n=>n.group==="agent"||n.group==="subagent"),
+    available=graph.nodes.filter(n=>n.group==="specialist"),
     chosen=graph.nodes.find(n=>n.id===selected)||graph.nodes[0],
     shown=graph.nodes.filter(n=>[n.label,n.company,n.detail,n.status].join(" ").toLowerCase().includes(query.toLowerCase()));
   return <section className="neural-registry" aria-label={mode+" agent network"}>
     <div className="neural-registry-header">
-      <div><h3>Registered agent network</h3><p>{agents.length} workers · {agents.filter(n=>n.group==="subagent").length} sub-agents · {graph.environment} environment</p></div>
+      <div><h3>Registered agent network</h3><p>{agents.length} registered workers · {agents.filter(n=>n.group==="subagent").length} registered sub-agents · {available.length} available specialists · {graph.environment}</p></div>
       <span className="neural-registry-state">{error?"Connection interrupted":graph.workerOnline?"Worker online":"Worker offline"} <button type="button" aria-pressed={motionPaused||paused} disabled={paused} onClick={()=>setMotionPaused(p=>!p)}>{motionPaused||paused?"Resume network motion":"Pause network motion"}</button></span>
     </div>
     {error&&<p role="alert">{error} Displaying the last known roster, not live activity.</p>}
@@ -91,16 +92,17 @@ export default function NeuralAgentNetwork({enabled,mode,paused=false}:{enabled:
         }
         if(nearest)setSelected(nearest);
       }}/>
+    <div className="neural-legend"><span><i style={{background:palette.agent}}/>Registered agents</span><span><i style={{background:palette.subagent}}/>Registered sub-agents</span><span><i style={{background:palette.specialist}}/>Available specialists</span><span><i style={{background:palette.planned}}/>Planned roles</span></div>
     <div className="neural-registry-detail" aria-live="polite">
       <strong>{chosen.label}</strong><span>{chosen.company?chosen.company+" · ":""}{chosen.status}{chosen.detail?" · "+chosen.detail:""}</span>
     </div>
     <label className="neural-registry-search">Find an agent <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Name, company, or status" /></label>
     <div className="neural-registry-roster" aria-label="Complete agent roster">
       {shown.map(n=><button key={n.id} type="button" aria-pressed={chosen.id===n.id} onClick={()=>setSelected(n.id)} data-agent-node={n.id}>
-        <span className="neural-registry-dot" style={{background:palette[n.group]}}/><span><strong>{n.label}</strong><small>{n.group==="subagent"?"Sub-agent · ":""}{n.company?n.company+" · ":""}{n.status}</small></span>
+        <span className="neural-registry-dot" style={{background:palette[n.group]}}/><span><strong>{n.label}</strong><small>{n.group==="subagent"?"Sub-agent · ":n.group==="specialist"?"Built · not instantiated · ":""}{n.company?n.company+" · ":""}{n.status}</small></span>
       </button>)}
       {!shown.length&&<p>No agents match this search.</p>}
     </div>
-    <p className="neural-registry-note">Spark animation illustrates connections; only registry and worker status indicate observed state. Planned and legacy roles are marked separately.</p>
+    <p className="neural-registry-note">Electrical pulses illustrate registered connections, not observed activity. Available specialists are compiled but not yet instantiated. Planned and illustrative roles are separate.</p>
   </section>;
 }

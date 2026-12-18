@@ -250,6 +250,7 @@ export default function HolographicCore({
   }, [expanded]);
 
   useEffect(() => {
+    if(agentsEnabled) return; // Registry is primary; do not animate the separate demo behind it.
     const element = canvas.current;
     const container = stage.current;
     if (!element || !container) return;
@@ -414,7 +415,7 @@ export default function HolographicCore({
       observer.disconnect();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [mode, paused, reduced, selected, activeColor, expanded, revision, host]);
+  }, [mode, paused, reduced, selected, activeColor, expanded, revision, host, agentsEnabled]);
 
   const content = (
     <div
@@ -486,7 +487,7 @@ export default function HolographicCore({
               >
                 {paused ? <Play size={13} /> : <Pause size={13} />}
               </button>
-              <button
+              {!agentsEnabled && <button
                 aria-label="Reset hologram view"
                 onClick={() => {
                   rotation.current = { x: -0.15, y: 0 };
@@ -494,7 +495,7 @@ export default function HolographicCore({
                 }}
               >
                 <RotateCcw size={13} />
-              </button>
+              </button>}
             </>
           )}
           <button
@@ -511,7 +512,7 @@ export default function HolographicCore({
       <NeuralAgentNetwork enabled={agentsEnabled} mode={mode} paused={paused} />
       {mode === "Galaxy" ? (
         <NexusFileGalaxy enabled={filesEnabled} />
-      ) : (
+      ) : agentsEnabled ? null : (
         <div
           ref={stage}
           className={`holo-stage ${mode === "Graph" ? "terrain-stage" : ""}`}
@@ -626,10 +627,10 @@ export default function HolographicCore({
       )}
       <div className="holo-bottom">
         <span>
-          {mode === "Galaxy" ? "SELECTED FILES" : `${String(agents.length).padStart(2, "0")} DEMO AGENT NODES`}
+          {mode === "Galaxy" ? "SELECTED FILES" : agentsEnabled ? "REGISTERED NETWORK" : `${String(agents.length).padStart(2, "0")} DEMO AGENT NODES`}
         </span>
         <span>
-          {mode === "Galaxy" ? "READ-ONLY INDEX" : "DEMO VISUALIZATION"}
+          {mode === "Galaxy" ? "READ-ONLY INDEX" : agentsEnabled ? "REGISTRY CONNECTIONS" : "DEMO VISUALIZATION"}
         </span>
         <span>GW—01</span>
       </div>

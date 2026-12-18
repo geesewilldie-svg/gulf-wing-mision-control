@@ -8,7 +8,7 @@ import { Operations } from "../../lib/operations/store.mjs";
 import { createSubagent,pauseSubagent,retireSubagent } from "../../lib/operations/subagents.mjs";
 import { portfolioAgentGraph } from "../../lib/operations/agent-graph.mjs";
 import { createWallpaperProject,exportWallpaperGraph } from "../../lib/operations/wallpaper-export.mjs";
-import { normalizeGraph,networkLayout } from "../../public/neural-agent-network.mjs";
+import { normalizeGraph,networkLayout,drawNetwork } from "../../public/neural-agent-network.mjs";
 import { saveSecret } from "../../lib/operations/vault.mjs";
 const tenant="gulf-wing-cohosting",actor="fixture-controller";
 process.env.NEXUS_OPERATIONS_ENV="test";
@@ -62,4 +62,42 @@ test("wallpaper project and atomic refresh use the same sanitized graph, no CRM 
   assert.equal(JSON.parse(readFileSync(path.join(target,"LivelyInfo.json"),"utf8")).FileName,"index.html");
   assert.doesNotMatch(readFileSync(path.join(target,"neural-renderer.js"),"utf8"),/^export /m);
   assert.throws(()=>exportWallpaperGraph(s,"relative"),/absolute/);
+});
+
+test("built specialists appear before any work, then dedupe into actual delegate nodes",t=>{
+  const s=setup(t);
+  let graph=normalizeGraph(portfolioAgentGraph(s));
+  const available=graph.nodes.filter(n=>n.group==="specialist");
+  assert.equal(available.length,27);
+  assert.equal(s.list(tenant,"agent").filter(n=>n.parentId).length,0);
+  assert.equal(s.db.prepare("SELECT count(*) AS n FROM jobs").get().n,0);
+  const root="ops:"+tenant+":content-marketing",key="available:"+tenant+":content-marketing:copy";
+  assert.equal(graph.nodes.find(n=>n.id===key).label,"Campaign Copy Strategist");
+  assert.ok(graph.edges.some(e=>e.source===root&&e.target===key&&e.type==="available"));
+  const made=add(s,tenant,"content-marketing","copy","Campaign Copy Strategist");
+  graph=normalizeGraph(portfolioAgentGraph(s));
+  assert.ok(!graph.nodes.some(n=>n.id===key));assert.equal(node(graph,tenant,made.id).group,"subagent");
+  assert.equal(graph.nodes.filter(n=>n.label==="Campaign Copy Strategist").length,1);
+  assert.ok(graph.edges.some(e=>e.source===root&&e.target===node(graph,tenant,made.id).id&&e.type==="delegates"));
+  s.command(tenant,{op:"agent.save",id:"content-marketing",mode:"supervised",paused:true},actor);
+  graph=normalizeGraph(portfolioAgentGraph(s));
+  assert.equal(graph.nodes.find(n=>n.id==="available:"+tenant+":content-marketing:language").status,"paused");
+});
+test("neural axon lightning is animated in every view and absent when paused",t=>{
+  const s=setup(t),graph=normalizeGraph(portfolioAgentGraph(s));
+  function render(mode,animate,time){
+    const calls=[];const gradient={addColorStop(){}};
+    const ctx=new Proxy({createRadialGradient:()=>gradient,measureText:x=>({width:x.length*6})},{get(obj,key){
+      if(key in obj)return obj[key];
+      return (...args)=>calls.push([key,...args]);
+    },set(obj,key,val){obj[key]=val;return true;}});
+    const pos=drawNetwork(ctx,graph,mode,1200,720,time,"core",animate);
+    assert.equal(Object.keys(pos).length,graph.nodes.length);
+    return calls.filter(call=>call[0]==="lineTo");
+  }
+  for(const mode of ["Core","Galaxy","Graph"]){
+    assert.equal(render(mode,false,.5).length,0);
+    const first=render(mode,true,.5),next=render(mode,true,1.7);
+    assert.ok(first.length>10);assert.notDeepEqual(first,next);
+  }
 });

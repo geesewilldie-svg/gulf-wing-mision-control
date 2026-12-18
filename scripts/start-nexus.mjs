@@ -347,13 +347,13 @@ async function main() {
     const server = results.find((r) => r.id === "server");
     if (server?.state === "ready" && !process.argv.includes("--no-browser")) {
       // Fixed URL only; do not pass paths or user text through a shell.
-      const opener = spawn("explorer.exe", ["http://localhost:3000/nexus"], {
+      const opener = spawn("explorer.exe", ["http://localhost:3000/#network"], {
         detached: true,
         windowsHide: true,
         stdio: "ignore",
       });
       opener.on("error", () =>
-        console.log("Open http://localhost:3000/nexus in your browser."),
+        console.log("Open http://localhost:3000/#network in your browser."),
       );
       opener.unref();
     }
