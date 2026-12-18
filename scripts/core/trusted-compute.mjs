@@ -1,9 +1,10 @@
 import { Operations } from "../../lib/operations/store.mjs";
 import { privateComputeManager } from "../../lib/core/trusted-compute.mjs";
 import { createHeartbeatLab, discoverLocalCapacity, reportToLab } from "../../lib/core/trusted-compute-lab.mjs";
+import { estimateGridCapacity } from "../../lib/core/grid-capacity-plan.mjs";
 
 const [command,...args]=process.argv.slice(2);
-const usage="Usage: npm run core:private-grid -- status | enroll --confirm-owner-consent | revoke NODE_ID | serve --confirm-local-test [PORT] | report --confirm-owner-consent PORT | plan MODEL MIN_FREE_GPU_MIB MIN_FREE_RAM_MIB";
+const usage="Usage: npm run core:private-grid -- status | enroll --confirm-owner-consent | revoke NODE_ID | serve --confirm-local-test [PORT] | report --confirm-owner-consent PORT | plan MODEL MIN_FREE_GPU_MIB MIN_FREE_RAM_MIB | estimate deepseek-v4-pro|deepseek-v4-flash";
 let store,lab;
 try{
   if(!["test","staging"].includes(process.env.NEXUS_OPERATIONS_ENV))throw Error("Set NEXUS_OPERATIONS_ENV=test or staging explicitly");
@@ -17,6 +18,7 @@ try{
   }else{
     store=new Operations();const manager=privateComputeManager(store);
     if(command==="status"&&args.length===0)console.log(JSON.stringify(manager.status(),null,2));
+    else if(command==="estimate"&&args.length===1)console.log(JSON.stringify(estimateGridCapacity(args[0],manager.status()),null,2));
     else if(command==="enroll"&&args.length===1&&args[0]==="--confirm-owner-consent"){
       // Intentionally disclose the one-time credential only to this operator.
       console.log(JSON.stringify(manager.enroll({ownerConsent:true}),null,2));

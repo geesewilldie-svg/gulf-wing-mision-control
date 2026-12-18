@@ -104,3 +104,7 @@ worker shutdown/pressure limits, authentic actual-model inference on sufficientl
 resourced hardware, and broader privacy and threat-model review before any
 general-purpose workload. A successful result here is not model sharding,
 distributed VRAM aggregation, or proof that DeepSeek V4 Pro is available.
+
+See [model-distribution readiness](./nexus-model-distribution-readiness.md)
+for the two-process independent dispatch regression, the local CPU-only
+layer-partition proof, and the non-executing memory-capacity planner.

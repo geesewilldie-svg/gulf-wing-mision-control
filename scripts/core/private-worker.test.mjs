@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync,readFileSync,existsSync,unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync,execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
 import { privateComputeManager,PRIVATE_CASE,PRIVATE_LEASE_MS } from "../../lib/core/trusted-compute.mjs";
 import { createPrivateWorkerServer,createPrivateWorkerClient,isPrivateGridAddress,runPrivateWorkerOnce,executeFixedSynthetic } from "../../lib/core/private-worker-transport.mjs";
 
@@ -109,4 +111,32 @@ test("actual HTTPS job round trip, mismatched certificate rejected, fixed local 
   assert.equal(body.options.num_predict,16);assert.equal(body.stream,false);
   assert.equal((await client.claim("fixture:7b")).job,null);
   m.revoke(node.nodeId);await assert.rejects(client.heartbeat(report),/response rejected/);
+});
+test("two independent worker processes concurrently claim separate jobs over real TLS with simulated local inference",async t=>{
+  const f=fixture(),m=f.manager,a=m.enroll({ownerConsent:true}),b=m.enroll({ownerConsent:true}),keys=certificate(t);
+  const server=createPrivateWorkerServer(m,keys);t.after(()=>server.close());
+  const port=await server.listen();
+  m.queueSynthetic(queue);m.queueSynthetic(queue);
+  const cwd=fileURLToPath(new URL("../../",import.meta.url));
+  const workerCode=`
+    import {createPrivateWorkerClient,runPrivateWorkerOnce} from "./lib/core/private-worker-transport.mjs";
+    const client=createPrivateWorkerClient({host:"127.0.0.1",port:Number(process.env.NEXUS_TEST_PORT),
+      cert:process.env.NEXUS_TEST_CERT_PEM,token:process.env.NEXUS_TEST_WORKER_TOKEN,confirmedOwnerConsent:true});
+    const report=JSON.parse(process.env.NEXUS_TEST_REPORT);
+    const result=await runPrivateWorkerOnce({client,approvedModel:"fixture:7b",confirmedOwnerConsent:true,
+      discover:async()=>report,transport:async url=>url.endsWith("/api/ps")?
+        Response.json({models:[{name:"fixture:7b"}]}):Response.json({done:true,response:"56"})});
+    console.log(JSON.stringify(result));
+  `;
+  const run=token=>promisify(execFile)(process.execPath,["--input-type=module","-e",workerCode],{
+    cwd,timeout:20000,maxBuffer:8192,windowsHide:true,env:{...process.env,NEXUS_TEST_PORT:String(port),
+      NEXUS_TEST_CERT_PEM:keys.cert.toString("utf8"),NEXUS_TEST_WORKER_TOKEN:token,NEXUS_TEST_REPORT:JSON.stringify(report)},
+  });
+  const results=await Promise.all([run(a.token),run(b.token)]);
+  assert.deepEqual(results.map(r=>JSON.parse(r.stdout).status),["pass","pass"]);
+  const status=m.status();assert.equal(status.recent,2);assert.equal(status.jobs.passed,2);
+  assert.equal(status.jobs.queued,0);assert.equal(status.jobs.leased,0);
+  assert.equal(status.gpuReportingNodes,2);assert.equal(status.reportedGpuCount,2);
+  assert.equal(status.totalReportedFreeGpuMiB,12000);assert.equal(status.largestFreeGpuMiB,6000);
+  m.revoke(a.nodeId);m.revoke(b.nodeId);assert.equal(m.status().gpuReportingNodes,0);
 });
