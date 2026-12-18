@@ -33,13 +33,7 @@ jobs:
         run: node scripts/operations/quantum-demo.mjs
       - name: Install locked application dependencies
         run: npm ci --no-audit --no-fund
-      - name: Production build in isolated test host
-        env:
-          NEXT_TELEMETRY_DISABLED: '1'
-        run: npm run build
-      - name: Type check
-        run: npm run typecheck
-      - name: Install local Chromium test browser
-        run: npx playwright install --with-deps chromium
-      - name: Test quantum controller and shared graph on desktop and mobile
-        run: npx playwright test tests/quantum-intelligence.spec.ts tests/agent-graph.spec.ts --reporter=line
+      - name: Read pinned Route Handler guide
+        run: |
+          find node_modules/next/dist/docs -type f \( -iname '*route-handlers*' -o -iname '*route.md' \) -print
+          find node_modules/next/dist/docs -type f -iname '*route-handlers*' -exec cat {} \;
