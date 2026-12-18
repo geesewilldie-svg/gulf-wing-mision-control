@@ -4,6 +4,7 @@ import AcquisitionConnections from "./acquisition-connections";
 import ClientSuccess from "./client-success";
 import CampaignCompliance from "./campaign-compliance";
 import QuantumIntelligence from "./quantum-intelligence";
+import FundingIntelligence from "./funding-intelligence";
 type Snapshot = Record<string, any>;
 export default function AgentOperations({ disabled }: { disabled: boolean }) {
   const [company, setCompany] = useState("gulf-wing-cohosting"),
@@ -178,6 +179,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
             "Client success",
             "Campaign compliance",
             "Quantum Intelligence",
+            "Grant · Funding Intelligence",
             "Import records",
             "Inbox & drafts",
             "Agents & jobs",
@@ -197,6 +199,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       </section>
       {data && (
         <>
+          {section === "Grant · Funding Intelligence" && data.fundingIntelligence && <FundingIntelligence key={company} data={data.fundingIntelligence} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="grant-funding"))} agent={data.agents.find((a:any)=>a.id==="grant-funding")} />}
           {section === "Quantum Intelligence" && data.quantumIntelligence && <QuantumIntelligence key={company} data={data.quantumIntelligence} locked={locked} command={command} />}
           {section === "Dashboard" && <AcquisitionConnections key={company} tenant={company} />}
           {section === "Client success" && data.clientSuccess && <ClientSuccess key={company} data={data.clientSuccess} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="client-success"))} agent={data.agents.find((a:any)=>a.id==="client-success")} />}
