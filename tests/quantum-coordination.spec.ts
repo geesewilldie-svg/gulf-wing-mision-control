@@ -28,8 +28,11 @@ test("Quantum council creates real approved peer jobs, processes locally, and sh
   await page.goto("/nexus");
   await page.getByRole("button",{name:"Sales & Agents",exact:true}).click();
   const operations=page.getByRole("region",{name:"Agent operations",exact:true});
-  await operations.getByLabel("Company",{exact:true}).selectOption(tenant);
+  const company=operations.getByRole("combobox",{name:"Company",exact:true});
+  await expect(company.locator('option[value="'+tenant+'"]')).toHaveCount(1);
+  await company.selectOption(tenant);
   await operations.getByRole("button",{name:"Quantum Intelligence",exact:true}).click();
+  await expect(page.getByRole("region",{name:"Quantum evaluation results"}).getByText("Objective: council-fixture-"+info.project.name,{exact:false})).toBeVisible();
   const council=page.getByRole("region",{name:"Quantum agent coordination"});
   await council.getByRole("button",{name:"Request specialist review"}).click();
   await expect(council.getByRole("button",{name:"Approve specialist review"})).toHaveCount(3);

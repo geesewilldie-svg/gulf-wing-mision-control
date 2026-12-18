@@ -131,6 +131,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
         <label>
           Company
           <select
+            aria-label="Company"
             value={company}
             disabled={locked}
             onChange={(e) => setCompany(e.target.value)}

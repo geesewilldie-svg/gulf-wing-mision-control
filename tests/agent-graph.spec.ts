@@ -21,7 +21,7 @@ test("paired views show complete named hierarchy and refresh without reload; dis
     const section=page.getByRole("region",{name:mode+" agent network"});
     await expect(section.getByRole("img")).toBeVisible({timeout:20000});
     await section.getByRole("textbox",{name:"Find an agent"}).fill("Campaign Copy Strategist");
-    await expect(section.getByRole("button",{name:/Campaign Copy Strategist/})).toBeVisible();
+    await expect(section.getByRole("button",{name:/Campaign Copy Strategist.*Gulf Wing Cohosting/})).toBeVisible();
     await section.getByRole("textbox",{name:"Find an agent"}).fill("");
     await section.getByRole("textbox",{name:"Find an agent"}).fill(childName);
     await expect(section.getByRole("button",{name:new RegExp(childName)})).toBeVisible();
