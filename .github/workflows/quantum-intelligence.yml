@@ -8,7 +8,7 @@ permissions:
 jobs:
   isolated:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     env:
       NEXUS_OPERATIONS_ENV: test
     steps:
@@ -31,3 +31,9 @@ jobs:
           scripts/operations/subagents.test.mjs
       - name: Demonstrate deterministic evaluation
         run: node scripts/operations/quantum-demo.mjs
+      - name: Install locked dependencies and read framework guides
+        run: |
+          npm ci --no-audit --no-fund
+          echo 'Installed Next.js client component guides:'
+          find node_modules/next/dist/docs -type f \( -iname '*use-client*' -o -iname '*server-and-client-components*' \) -print
+          find node_modules/next/dist/docs -type f -iname '*use-client*' -exec cat {} \;
