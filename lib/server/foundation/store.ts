@@ -508,6 +508,9 @@ export function setPolicy(input: any) {
     }),
   );
 }
+export function currentPlanningPolicy() {
+  return withStore((db) => policy(db));
+}
 export function ownerContextRevision() {
   return withStore((db) => policy(db).revision);
 }

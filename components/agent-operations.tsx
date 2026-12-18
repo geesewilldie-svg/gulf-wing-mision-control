@@ -93,7 +93,9 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       setNotice(
         p.op === "import.apply"
           ? "Import applied. Government facts remain separately attributed."
-          : "Saved. No external delivery is implied.",
+          : p.op === "quantum.propose"
+            ? "Local AI draft saved for review. No strategy has been evaluated or executed."
+            : "Saved. No external delivery is implied.",
       );
       return v;
     } catch (e) {

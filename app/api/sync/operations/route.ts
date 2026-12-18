@@ -7,6 +7,7 @@ import {
   SyncError,
 } from "@/lib/server/sync-store";
 import { withOperations } from "@/lib/server/agent-operations";
+import { proposeQuantumStrategies } from "@/lib/server/quantum-reasoning";
 import {
   saveSecret,
   revokeSecret,
@@ -40,6 +41,8 @@ export async function POST(request: Request) {
     if (!p || typeof p !== "object")
       throw new SyncError(400, "Choose an operations command.");
     const tenant = id(p.tenant);
+    if (p.op === "quantum.propose")
+      return response({proposal:await proposeQuantumStrategies(tenant,p,request.signal)});
     if (p.op === "legacy.preview") {
       if (tenant !== "gulf-wing-cohosting")
         throw new SyncError(
