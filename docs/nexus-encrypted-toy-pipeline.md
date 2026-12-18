@@ -103,3 +103,6 @@ test the same small pipeline across the two actual devices, actual-model GPU
 inference with an already-loaded compatible model, bandwidth/latency
 measurement, and separate isolated validation of a supported real sharding
 backend. The toy protocol is not a DeepSeek V4 Pro deployment path.
+
+See [first-device readiness](./nexus-private-worker-readiness-checkpoint.md)
+for the verified worker-only distributable and controlled onboarding checklist.

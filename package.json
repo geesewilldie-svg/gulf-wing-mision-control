@@ -26,10 +26,11 @@
     "operations:backup": "node scripts/operations/backup.mjs",
     "operations:wallpaper": "node scripts/operations/wallpaper.mjs",
     "core:intelligence": "node scripts/core/distributed-intelligence.mjs",
-    "test:core-intelligence": "node --test scripts/core/distributed-intelligence.test.mjs scripts/core/trusted-compute.test.mjs scripts/core/private-worker.test.mjs scripts/core/grid-capacity-plan.test.mjs scripts/core/shard-lab.test.mjs",
+    "test:core-intelligence": "node --test scripts/core/distributed-intelligence.test.mjs scripts/core/trusted-compute.test.mjs scripts/core/private-worker.test.mjs scripts/core/grid-capacity-plan.test.mjs scripts/core/shard-lab.test.mjs scripts/core/portable-worker.test.mjs",
     "core:private-grid": "node scripts/core/trusted-compute.mjs",
     "core:private-worker": "node scripts/core/private-worker.mjs",
-    "core:shard-lab": "node scripts/core/shard-lab.mjs"
+    "core:shard-lab": "node scripts/core/shard-lab.mjs",
+    "core:worker-bundle": "node scripts/core/worker-bundle.mjs"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",
