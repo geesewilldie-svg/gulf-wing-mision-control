@@ -109,3 +109,8 @@ Next: once an owner-authorized second machine is available, assess GPU model,
 free memory, existing runtime, and authenticated private connectivity; conduct a
 small existing-model inference test and measure network behavior; only then
 test a compatible multi-device backend in a separate isolated experiment.
+
+The subsequent [encrypted two-worker toy pipeline](./nexus-encrypted-toy-pipeline.md)
+extends the earlier local CPU stage-boundary test through the private worker
+TLS protocol. It does not change the large-model capacity assessment or
+establish GPU sharding.

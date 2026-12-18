@@ -6,8 +6,8 @@ import path from "node:path";
 import { execFileSync,execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { privateComputeManager,PRIVATE_CASE,PRIVATE_LEASE_MS } from "../../lib/core/trusted-compute.mjs";
-import { createPrivateWorkerServer,createPrivateWorkerClient,isPrivateGridAddress,runPrivateWorkerOnce,executeFixedSynthetic } from "../../lib/core/private-worker-transport.mjs";
+import { privateComputeManager,PRIVATE_CASE,PRIVATE_LEASE_MS,TOY_PIPELINE_CASE,TOY_PIPELINE_LEASE_MS,TOY_PIPELINE_RAM_FLOOR } from "../../lib/core/trusted-compute.mjs";
+import { createPrivateWorkerServer,createPrivateWorkerClient,isPrivateGridAddress,runPrivateWorkerOnce,executeFixedSynthetic,executeToyPipelineStage } from "../../lib/core/private-worker-transport.mjs";
 
 const env={NEXUS_TRUSTED_GRID_ENABLED:"1",NEXUS_PRIVATE_JOBS_ENABLED:"1"};
 const report={version:1,cpuThreads:8,ram:{totalMiB:16384,freeMiB:8192},gpus:[{totalMiB:8192,freeMiB:6000}],models:["fixture:7b"]};
@@ -139,4 +139,84 @@ test("two independent worker processes concurrently claim separate jobs over rea
   assert.equal(status.gpuReportingNodes,2);assert.equal(status.reportedGpuCount,2);
   assert.equal(status.totalReportedFreeGpuMiB,12000);assert.equal(status.largestFreeGpuMiB,6000);
   m.revoke(a.nodeId);m.revoke(b.nodeId);assert.equal(m.status().gpuReportingNodes,0);
+});
+const pipelineEnv={...env,NEXUS_PRIVATE_PIPELINE_ENABLED:"1"};
+const cpuReport={...report,gpus:[],models:[]};
+const confirmPipeline={confirmedToyPipeline:true};
+test("toy pipeline requires separate opt-in, fixed payload, one daily run, and distinct stage credentials",()=>{
+  assert.throws(()=>fixture().manager.queueToyPipeline(confirmPipeline),/disabled/);
+  const f=fixture("test",pipelineEnv),m=f.manager;
+  assert.throws(()=>m.queueToyPipeline({...confirmPipeline,input:[1,2,3]}),/confirmation/);
+  const a=enroll(m,cpuReport),b=enroll(m,cpuReport),p=m.queueToyPipeline(confirmPipeline);
+  assert.throws(()=>m.queueToyPipeline(confirmPipeline),/Daily/);
+  assert.equal(m.claimToyStage(b.token,{approvedStage:"B"}).job,null);
+  const first=m.claimToyStage(a.token,{approvedStage:"A"}).job;
+  assert.deepEqual(first.input,[2,-1,3]);assert.equal(first.pipelineId,p.pipelineId);
+  assert.equal(m.claimToyStage(b.token,{approvedStage:"A"}).job,null);
+  assert.throws(()=>m.finishToyStage(b.token,{pipelineId:p.pipelineId,stage:"A",outcome:"completed",values:[4,3,0]}),/lease/);
+  assert.equal(m.finishToyStage(a.token,{pipelineId:p.pipelineId,stage:"A",outcome:"completed",values:[4,3,0]}).state,"b-ready");
+  assert.equal(m.claimToyStage(a.token,{approvedStage:"B"}).job,null);
+  const second=m.claimToyStage(b.token,{approvedStage:"B"}).job;
+  assert.deepEqual(second.input,[4,3,0]);assert.equal(second.pipelineId,p.pipelineId);
+  assert.equal(m.finishToyStage(b.token,{pipelineId:p.pipelineId,stage:"B",outcome:"completed",values:[6,4]}).state,"pass");
+  assert.throws(()=>m.finishToyStage(b.token,{pipelineId:p.pipelineId,stage:"B",outcome:"completed",values:[6,4]}),/lease/);
+  assert.equal(m.status().pipelines.passed,1);assert.equal(m.status().reportedGpuCount,0);
+});
+test("incorrect activation, expired stage, revoked first worker, insufficient memory and emergency stop fail closed",()=>{
+  const make=()=>{const f=fixture("test",pipelineEnv),m=f.manager,a=enroll(m,cpuReport),b=enroll(m,cpuReport);return {...f,a,b,p:m.queueToyPipeline(confirmPipeline)};};
+  const wrong=make();wrong.manager.claimToyStage(wrong.a.token,{approvedStage:"A"});
+  assert.equal(wrong.manager.finishToyStage(wrong.a.token,{pipelineId:wrong.p.pipelineId,stage:"A",outcome:"completed",values:[1,2,3]}).state,"fail");
+  assert.equal(wrong.manager.claimToyStage(wrong.b.token,{approvedStage:"B"}).job,null);
+  const stale=make();stale.manager.claimToyStage(stale.a.token,{approvedStage:"A"});stale.advance(TOY_PIPELINE_LEASE_MS);
+  assert.throws(()=>stale.manager.finishToyStage(stale.a.token,{pipelineId:stale.p.pipelineId,stage:"A",outcome:"completed",values:[4,3,0]}),/lease/);
+  assert.equal(stale.manager.claimToyStage(stale.b.token,{approvedStage:"A"}).job,null);
+  const revoked=make();revoked.manager.claimToyStage(revoked.a.token,{approvedStage:"A"});
+  revoked.manager.finishToyStage(revoked.a.token,{pipelineId:revoked.p.pipelineId,stage:"A",outcome:"completed",values:[4,3,0]});
+  revoked.manager.revoke(revoked.a.nodeId);assert.equal(revoked.manager.claimToyStage(revoked.b.token,{approvedStage:"B"}).job,null);
+  const memory=make();memory.manager.heartbeat(memory.a.token,{...cpuReport,ram:{totalMiB:1024,freeMiB:511}});
+  assert.equal(memory.manager.claimToyStage(memory.a.token,{approvedStage:"A"}).job,null);
+  memory.stop();assert.throws(()=>memory.manager.claimToyStage(memory.b.token,{approvedStage:"A"}),/disabled/);
+});
+test("toy and independent inference leases cannot overlap on the same enrolled node",()=>{
+  const f=fixture("test",pipelineEnv),m=f.manager,a=enroll(m),b=enroll(m);
+  m.queueToyPipeline(confirmPipeline);m.queueSynthetic(queue);
+  assert.ok(m.claimToyStage(a.token,{approvedStage:"A"}).job);
+  assert.equal(m.claimSynthetic(a.token,claim).job,null);
+  assert.ok(m.claimSynthetic(b.token,claim).job);
+});
+test("worker refuses wrong payload or low RAM and computes only approved toy partition",async()=>{
+  const job={pipelineId:"00000000-0000-0000-0000-000000000000",caseId:TOY_PIPELINE_CASE,stage:"A",input:[2,-1,3],
+    minFreeRamMiB:TOY_PIPELINE_RAM_FLOOR,leaseMs:TOY_PIPELINE_LEASE_MS};
+  const opt={approvedStage:"A",discover:async()=>cpuReport};
+  assert.deepEqual(await executeToyPipelineStage(job,opt),{outcome:"completed",values:[4,3,0]});
+  assert.deepEqual(await executeToyPipelineStage({...job,input:[1,2,3]},opt),{outcome:"refused",values:null});
+  assert.deepEqual(await executeToyPipelineStage({...job,command:"anything"},opt),{outcome:"refused",values:null});
+  assert.deepEqual(await executeToyPipelineStage(job,{...opt,discover:async()=>({...cpuReport,ram:{totalMiB:1024,freeMiB:100}})}),{outcome:"refused",values:null});
+  assert.deepEqual(await executeToyPipelineStage({...job,stage:"B",input:[4,3,0]},{...opt,approvedStage:"B"}),{outcome:"completed",values:[6,4]});
+});
+test("one actual two-layer forward pass across two distinct worker processes using real TLS",async t=>{
+  const f=fixture("test",pipelineEnv),m=f.manager,a=m.enroll({ownerConsent:true}),b=m.enroll({ownerConsent:true}),keys=certificate(t);
+  const server=createPrivateWorkerServer(m,keys);t.after(()=>server.close());const port=await server.listen();
+  m.queueToyPipeline(confirmPipeline);
+  const cwd=fileURLToPath(new URL("../../",import.meta.url));
+  const workerCode=`
+    import {createPrivateWorkerClient,runToyPipelineWorkerOnce} from "./lib/core/private-worker-transport.mjs";
+    const client=createPrivateWorkerClient({host:"127.0.0.1",port:Number(process.env.NEXUS_TEST_PORT),
+      cert:process.env.NEXUS_TEST_CERT_PEM,token:process.env.NEXUS_TEST_WORKER_TOKEN,confirmedOwnerConsent:true});
+    const report=JSON.parse(process.env.NEXUS_TEST_REPORT);
+    const result=await runToyPipelineWorkerOnce({client,approvedStage:process.env.NEXUS_TEST_STAGE,confirmedOwnerConsent:true,discover:async()=>report});
+    console.log(JSON.stringify(result));
+  `;
+  const run=async(token,stage)=>{
+    const r=await promisify(execFile)(process.execPath,["--input-type=module","-e",workerCode],{
+      cwd,timeout:20000,maxBuffer:8192,windowsHide:true,env:{...process.env,NEXUS_TEST_PORT:String(port),
+        NEXUS_TEST_CERT_PEM:keys.cert.toString("utf8"),NEXUS_TEST_WORKER_TOKEN:token,NEXUS_TEST_REPORT:JSON.stringify(cpuReport),NEXUS_TEST_STAGE:stage},
+    });return JSON.parse(r.stdout);
+  };
+  assert.equal((await run(b.token,"B")).status,"no-job");
+  assert.equal((await run(a.token,"A")).status,"b-ready");
+  assert.equal((await run(a.token,"B")).status,"no-job");
+  assert.equal((await run(b.token,"B")).status,"pass");
+  assert.equal(m.status().pipelines.passed,1);assert.equal(m.status().pipelines.leased,0);
+  m.revoke(a.nodeId);m.revoke(b.nodeId);assert.equal(m.status().recent,0);
 });
