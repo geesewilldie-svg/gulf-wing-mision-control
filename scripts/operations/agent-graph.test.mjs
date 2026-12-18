@@ -25,8 +25,9 @@ test("all companies, agents, nested self-named children and parent edges share o
   assert.equal(node(g,tenant,b.id).label,"Harbor Liaison");
   assert.ok(g.edges.some(e=>e.source===node(g,tenant,a.id).id&&e.target===node(g,tenant,b.id).id&&e.type==="delegates"));
   for(const company of s.tenants())for(const agent of s.snapshot(company.id).agents)assert.ok(node(g,company.id,agent.id),agent.name);
-  assert.equal(g.nodes.filter(n=>n.group==="planned").length,3);
+  assert.equal(g.nodes.filter(n=>n.group==="planned").length,2);
   assert.ok(!g.nodes.some(n=>n.id==="facebook:content"));
+  assert.ok(!g.nodes.some(n=>n.id==="facebook:recruitment"));
   assert.equal(g.nodes.filter(n=>n.group==="legacy").length,7);
   assert.equal(new Set(g.nodes.map(n=>n.id)).size,g.nodes.length);
 });
@@ -68,7 +69,7 @@ test("built specialists appear before any work, then dedupe into actual delegate
   const s=setup(t);
   let graph=normalizeGraph(portfolioAgentGraph(s));
   const available=graph.nodes.filter(n=>n.group==="specialist");
-  assert.equal(available.length,27);
+  assert.equal(available.length,31);
   assert.equal(s.list(tenant,"agent").filter(n=>n.parentId).length,0);
   assert.equal(s.db.prepare("SELECT count(*) AS n FROM jobs").get().n,0);
   const root="ops:"+tenant+":content-marketing",key="available:"+tenant+":content-marketing:copy";
