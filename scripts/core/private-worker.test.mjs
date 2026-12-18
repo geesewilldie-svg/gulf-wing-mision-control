@@ -1,0 +1,112 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync,readFileSync,existsSync,unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { privateComputeManager,PRIVATE_CASE,PRIVATE_LEASE_MS } from "../../lib/core/trusted-compute.mjs";
+import { createPrivateWorkerServer,createPrivateWorkerClient,isPrivateGridAddress,runPrivateWorkerOnce,executeFixedSynthetic } from "../../lib/core/private-worker-transport.mjs";
+
+const env={NEXUS_TRUSTED_GRID_ENABLED:"1",NEXUS_PRIVATE_JOBS_ENABLED:"1"};
+const report={version:1,cpuThreads:8,ram:{totalMiB:16384,freeMiB:8192},gpus:[{totalMiB:8192,freeMiB:6000}],models:["fixture:7b"]};
+const queue={confirmedSynthetic:true,model:"fixture:7b",minFreeGpuMiB:4096,minFreeRamMiB:4096};
+const claim={approvedModel:"fixture:7b"};
+function fixture(environment="test",override=env){
+  let at=Date.UTC(2026,11,18,12),stop=false;
+  const store={root:mkdtempSync(path.join(tmpdir(),"nexus-worker-test-")),environment,globalStop:()=>stop};
+  const manager=privateComputeManager(store,{env:override,clock:()=>at});
+  return {manager,store,advance:ms=>at+=ms,stop:()=>stop=true};
+}
+function enroll(m,r=report){const n=m.enroll({ownerConsent:true});m.heartbeat(n.token,r);return n;}
+function certificate(t){
+  const root=mkdtempSync(path.join(tmpdir(),"nexus-test-tls-")),keyFile=path.join(root,"key.pem"),certFile=path.join(root,"cert.pem");
+  const gitOpenSSL="C:\\Program Files\\Git\\usr\\bin\\openssl.exe";
+  const openssl=process.env.NEXUS_TEST_OPENSSL||(process.platform==="win32"&&existsSync(gitOpenSSL)?gitOpenSSL:"openssl");
+  t.after(()=>{for(const file of [keyFile,certFile])if(existsSync(file))unlinkSync(file);});
+  execFileSync(openssl,["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=127.0.0.1",
+    "-addext","subjectAltName=IP:127.0.0.1","-keyout",keyFile,"-out",certFile],{stdio:"ignore",timeout:10000,windowsHide:true});
+  return {key:readFileSync(keyFile),cert:readFileSync(certFile)};
+}
+test("separate synthetic opt-in, explicit fixed task, RAM floor and three-per-day budget",()=>{
+  const disabled=fixture("test",{NEXUS_TRUSTED_GRID_ENABLED:"1"}).manager;
+  assert.throws(()=>disabled.queueSynthetic(queue),/disabled/);
+  assert.throws(()=>fixture("production").manager.queueSynthetic(queue),/disabled/);
+  const f=fixture(),m=f.manager;
+  for(const bad of [{...queue,prompt:"arbitrary"},{...queue,confirmedSynthetic:false},{...queue,minFreeRamMiB:1024}])
+    assert.throws(()=>m.queueSynthetic(bad),/fixed synthetic/);
+  for(let i=0;i<3;i++)assert.equal(m.queueSynthetic(queue).state,"queued");
+  assert.throws(()=>m.queueSynthetic(queue),/Daily/);
+  f.advance(86400000);assert.equal(m.queueSynthetic(queue).state,"queued");
+});
+test("lease assigned once only to eligible model/capacity, bound to worker and one-time result",()=>{
+  const f=fixture(),m=f.manager,a=enroll(m),b=enroll(m),low=enroll(m,{...report,ram:{totalMiB:8192,freeMiB:2048}});
+  const job=m.queueSynthetic(queue);
+  assert.equal(m.claimSynthetic(low.token,claim).job,null);
+  assert.equal(m.claimSynthetic(a.token,{approvedModel:"other:7b"}).job,null);
+  const leased=m.claimSynthetic(a.token,claim).job;
+  assert.equal(leased.jobId,job.jobId);assert.equal(leased.caseId,PRIVATE_CASE);
+  assert.equal(m.claimSynthetic(b.token,claim).job,null);
+  assert.throws(()=>m.finishSynthetic(b.token,{jobId:job.jobId,outcome:"pass"}),/lease/);
+  assert.throws(()=>m.finishSynthetic(a.token,{jobId:job.jobId,outcome:"pass",text:"private"}),/Invalid/);
+  assert.equal(m.finishSynthetic(a.token,{jobId:job.jobId,outcome:"pass"}).accepted,true);
+  assert.throws(()=>m.finishSynthetic(a.token,{jobId:job.jobId,outcome:"pass"}),/lease/);
+  assert.equal(m.status().jobs.passed,1);
+  assert.ok(!JSON.stringify(m.status()).includes(a.nodeId));
+});
+test("stale report, expired lease, revocation, and emergency stop prevent completion",()=>{
+  const f=fixture(),m=f.manager,a=enroll(m),first=m.queueSynthetic(queue);
+  assert.equal(m.claimSynthetic(a.token,claim).job.jobId,first.jobId);
+  f.advance(PRIVATE_LEASE_MS);
+  assert.throws(()=>m.finishSynthetic(a.token,{jobId:first.jobId,outcome:"pass"}),/lease/);
+  const second=m.queueSynthetic(queue);
+  f.advance(120000);
+  assert.equal(m.claimSynthetic(a.token,claim).job,null);
+  m.heartbeat(a.token,report);assert.equal(m.claimSynthetic(a.token,claim).job,null);
+  assert.notEqual(second.jobId,first.jobId);
+  const third=m.queueSynthetic(queue);assert.equal(m.claimSynthetic(a.token,claim).job.jobId,third.jobId);
+  m.revoke(a.nodeId);assert.throws(()=>m.finishSynthetic(a.token,{jobId:third.jobId,outcome:"pass"}),/authorization/);
+  assert.equal(m.status().jobs.leased,0);
+  f.stop();assert.throws(()=>m.claimSynthetic(a.token,claim),/disabled/);
+});
+test("private IPv4 scope, no wildcard, public or arbitrary host",()=>{
+  for(const a of ["127.0.0.1","10.0.0.1","172.16.1.2","192.168.0.1","100.64.1.2"])assert.ok(isPrivateGridAddress(a));
+  for(const a of ["0.0.0.0","8.8.8.8","172.32.0.1","100.128.0.1","localhost","::1","127.0.0.2","10.1.1.999"])assert.equal(isPrivateGridAddress(a),false);
+});
+test("worker refuses unexpected case, arbitrary prompt, wrong model, insufficient resources, unloaded model",async()=>{
+  const lease={jobId:"00000000-0000-0000-0000-000000000000",caseId:PRIVATE_CASE,model:"fixture:7b",minFreeGpuMiB:4096,minFreeRamMiB:4096,leaseMs:PRIVATE_LEASE_MS};
+  let calls=0;const options={approvedModel:"fixture:7b",discover:async()=>report,transport:async()=>{calls++;return Response.json({models:[]});}};
+  for(const bad of [{...lease,caseId:"custom"},{...lease,prompt:"arbitrary"},{...lease,model:"other"},{...lease,minFreeRamMiB:1024}])
+    assert.equal(await executeFixedSynthetic(bad,options),"refused");
+  assert.equal(calls,0);
+  assert.equal(await executeFixedSynthetic(lease,{...options,discover:async()=>({...report,ram:{totalMiB:16384,freeMiB:1000}})}),"refused");
+  assert.equal(calls,0);
+  assert.equal(await executeFixedSynthetic(lease,options),"refused");assert.equal(calls,1);
+});
+test("actual HTTPS job round trip, mismatched certificate rejected, fixed local inference adapter simulated",async t=>{
+  const f=fixture(),m=f.manager,node=m.enroll({ownerConsent:true}),keys=certificate(t),wrong=certificate(t);
+  const server=createPrivateWorkerServer(m,keys);t.after(()=>server.close());
+  await assert.rejects(server.listen({host:"0.0.0.0"}),/private-interface/);
+  await assert.rejects(server.listen({host:"192.168.1.1"}),/private-interface/);
+  const port=await server.listen();
+  assert.equal(server.address().address,"127.0.0.1");
+  const options={host:"127.0.0.1",port,token:node.token,confirmedOwnerConsent:true};
+  const bad=createPrivateWorkerClient({...options,cert:wrong.cert});
+  await assert.rejects(bad.heartbeat(report),/encrypted connection failed/);
+  assert.equal(m.status().recent,0);
+  const client=createPrivateWorkerClient({...options,cert:keys.cert});
+  m.queueSynthetic(queue);
+  const calls=[];
+  const result=await runPrivateWorkerOnce({client,confirmedOwnerConsent:true,approvedModel:"fixture:7b",discover:async()=>report,
+    transport:async(url,init)=>{
+      calls.push({url,init});
+      return url.endsWith("/api/ps")?Response.json({models:[{name:"fixture:7b"}]}):Response.json({done:true,response:"56"});
+    }});
+  assert.equal(result.status,"pass");assert.equal(m.status().jobs.passed,1);assert.equal(calls.length,2);
+  assert.equal(calls[0].url,"http://127.0.0.1:11434/api/ps");
+  assert.equal(calls[1].url,"http://127.0.0.1:11434/api/generate");
+  const body=JSON.parse(calls[1].init.body);
+  assert.equal(body.model,"fixture:7b");assert.equal(body.prompt,"What is 7 multiplied by 8? Return only the integer answer.");
+  assert.equal(body.options.num_predict,16);assert.equal(body.stream,false);
+  assert.equal((await client.claim("fixture:7b")).job,null);
+  m.revoke(node.nodeId);await assert.rejects(client.heartbeat(report),/response rejected/);
+});

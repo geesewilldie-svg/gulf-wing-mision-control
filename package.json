@@ -26,8 +26,9 @@
     "operations:backup": "node scripts/operations/backup.mjs",
     "operations:wallpaper": "node scripts/operations/wallpaper.mjs",
     "core:intelligence": "node scripts/core/distributed-intelligence.mjs",
-    "test:core-intelligence": "node --test scripts/core/distributed-intelligence.test.mjs scripts/core/trusted-compute.test.mjs",
-    "core:private-grid": "node scripts/core/trusted-compute.mjs"
+    "test:core-intelligence": "node --test scripts/core/distributed-intelligence.test.mjs scripts/core/trusted-compute.test.mjs scripts/core/private-worker.test.mjs",
+    "core:private-grid": "node scripts/core/trusted-compute.mjs",
+    "core:private-worker": "node scripts/core/private-worker.mjs"
   },
   "dependencies": {
     "jsonc-parser": "3.3.1",

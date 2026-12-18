@@ -89,3 +89,6 @@ approval. Actual model-layer sharding and DeepSeek V4 Pro feasibility are
 separate research and integration gates. This increment proves inventory and
 placement, not a functioning remote GPU swarm.
 
+The subsequent [encrypted private worker lab](./nexus-private-worker-transport.md)
+adds bounded synthetic job dispatch. The earlier inventory-only checkpoint
+above remains its prerequisite, not evidence of a real remote AI execution.
