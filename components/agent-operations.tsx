@@ -656,7 +656,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
                   <p>
                     {a.division} · {a.capability} ·{" "}
                     {a.paused ? "paused" : a.mode}.{" "}
-                    {["research", "account", "handoff"].includes(a.capability)
+                    {a.rootId === "quantum-coordinator" ? "Internal peer review; request work from Quantum Intelligence." : ["research", "account", "handoff"].includes(a.capability)
                       ? "External execution assisted or blocked until connected."
                       : "Internal worker capability available."}
                   </p>
@@ -674,7 +674,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
                     Mode
                     <select
                       value={a.mode}
-                      disabled={locked}
+                      disabled={locked || (a.rootId === 'quantum-coordinator' && !!a.parentId)}
                       onChange={(e) =>
                         command({
                           op: "agent.save",
@@ -695,7 +695,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
                     <button
                       disabled={locked}
                       onClick={() =>
-                        command({
+                        command(a.rootId === 'quantum-coordinator' && a.parentId ? {op:"subagent.pause",id:a.id,paused:!a.paused} : {
                           op: "agent.save",
                           id: a.id,
                           mode: a.mode,
@@ -710,7 +710,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
                         Queue summary
                       </button>
                     )}
-                    {a.capability === "research" && (
+                    {a.capability === "research" && a.rootId !== "quantum-coordinator" && (
                       <button
                         disabled={locked}
                         onClick={() => run(a, { channel: "channel-0" })}

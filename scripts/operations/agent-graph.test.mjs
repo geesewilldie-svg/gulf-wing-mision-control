@@ -68,7 +68,7 @@ test("built specialists appear before any work, then dedupe into actual delegate
   const s=setup(t);
   let graph=normalizeGraph(portfolioAgentGraph(s));
   const available=graph.nodes.filter(n=>n.group==="specialist"&&n.id.startsWith("available:"));
-  assert.equal(available.length,27);
+  assert.equal(available.length,30);
   assert.equal(s.list(tenant,"agent").filter(n=>n.parentId).length,0);
   assert.equal(s.db.prepare("SELECT count(*) AS n FROM jobs").get().n,0);
   const root="ops:"+tenant+":content-marketing",key="available:"+tenant+":content-marketing:copy";

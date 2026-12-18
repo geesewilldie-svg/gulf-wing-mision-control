@@ -19,7 +19,18 @@ type Run = {
   pathways: { expectedOutcome: string[]; downsideProtection: string[]; targetConfidence: string[]; resourceEfficiency: string[] };
 };
 type Feedback = { id: string; runId: string; strategy: string; actualScore: number; success: boolean };
-type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[] };
+type ReviewResult = {preferred:string|null;note:string;
+  evidenceGaps?:{strategy:string;observedTrials:number}[];
+  expectedRanking?:{strategy:string;score:number}[];
+  targetRanking?:{strategy:string;chance:number}[];
+  sensitivity?:{riskAversion:number;preferred:string|null}[];
+  stress?:{strategy:string;targetChance:number}[];
+  resourceRanking?:{strategy:string;resources:number}[];
+  blocked?:{strategy:string;reason:string}[];
+  headroom?:{strategy:string;remaining:number}[]};
+type CouncilReview = {runId:string;status:string;reviews:{role:string;name:string;state:string;approvalId?:string;approvalExpires?:number;result?:ReviewResult}[];
+  report:null|{agreement:string;baselineRecommendation:string|null;cautions:string[]}};
+type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[]; reviews?:CouncilReview[] };
 type Props = { data: QuantumView; locked: boolean; command: (p: Record<string, unknown>) => Promise<any> };
 const blank = (id: number): Draft => ({ id, key: "", costUsd: "0", resources: "", scenarios: "" });
 const percent = (p: number) => (p * 100).toFixed(1) + "%";
@@ -212,6 +223,7 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
           </dl>
         </article>)}
         <p>Probabilities are supplied assumptions, not independently validated predictions. Calibration uses attested actual outcomes for matching objective, strategy and target.</p>
+        <QuantumCouncil key={'council-'+selectedRun.id} run={selectedRun} review={data.reviews?.find(r=>r.runId===selectedRun.id)} locked={blocked} command={command}/>
         <OutcomeForm key={selectedRun.id} run={selectedRun} feedback={(data.recentFeedback??[]).filter(f=>f.runId===selectedRun.id)} locked={blocked} command={command}/>
       </>}
     </section>
@@ -241,5 +253,53 @@ function OutcomeForm({run,feedback,locked,command}:{run:Run;feedback:Feedback[];
       <label className="business-check"><input type="checkbox" required checked={verified} onChange={e=>setVerified(e.target.checked)} disabled={locked}/>I verified this observed result against the referenced record.</label>
       <div className="nexus-actions"><button type="submit" disabled={locked||!verified}>Record outcome</button></div>
     </form>}
+  </section>;
+}
+
+function QuantumCouncil({run,review,locked,command}:{run:Run;review?:CouncilReview;locked:boolean;command:Props["command"]}) {
+  const status=review?.status;
+  const active=status==="pending";
+  return <section aria-label="Quantum agent coordination">
+    <h4>Agent coordination</h4>
+    <p>Three local specialists independently review this saved evaluation: outcome evidence, risk assumptions and resource constraints. Their calculations use the same estimates, not independent model responses. No spending or strategy execution.</p>
+    {!review?<div className="nexus-actions">
+      <button type="button" disabled={locked} onClick={()=>void command({op:"quantum.coordinate",runId:run.id})}>Request specialist review</button>
+    </div>:<>
+      <p role="status">{status==="completed"?"Specialist review complete":active?"Review pending — approve exact jobs if required, run the local operations worker, then refresh.":status==="policy-changed-or-expired"?"Review stopped because policy changed or the review expired. Evaluate a fresh decision to request another review.":"Review incomplete — a specialist was denied, expired or failed. No combined report was created."}</p>
+      {review.report&&<article className="quantum-recommendation">
+        <h4>Combined advisory assessment</h4>
+        <p><strong>{review.report.agreement==="aligned-with-baseline"?"All specialists align with the baseline recommendation":review.report.agreement==="no-eligible-strategy"?"No eligible strategy":"Specialists identify competing tradeoffs"}</strong></p>
+        <p>Baseline recommendation: {review.report.baselineRecommendation??"None"}</p>
+        {review.report.cautions.map(c=><p key={c}>{c}</p>)}
+        <p>Agreement does not verify the estimates. No strategy was automatically selected or dispatched.</p>
+      </article>}
+      {review.reviews.map(r=><article className="quantum-result" key={r.role}>
+        <h4>{r.name}</h4>
+        <p>Status: {r.state}</p>
+        {r.approvalId&&active&&<>
+          <p>Approve only the internal review of this saved evaluation. Approval expires {new Date(r.approvalExpires!).toLocaleString()}.</p>
+          <div className="nexus-actions">
+            <button type="button" disabled={locked} onClick={()=>void command({op:"approval.decide",id:r.approvalId,allow:true})}>Approve specialist review</button>
+            <button type="button" disabled={locked} onClick={()=>void command({op:"approval.decide",id:r.approvalId,allow:false})}>Deny specialist review</button>
+          </div>
+        </>}
+        {r.result&&<>
+          <p>Preferred strategy: <strong>{r.result.preferred??"None"}</strong></p>
+          <p>{r.result.note}</p>
+          <details>
+            <summary>Review findings</summary>
+            {r.result.expectedRanking?.map(x=><p key={x.strategy}>{x.strategy}: expected score {score(x.score)}</p>)}
+            {r.result.targetRanking?.map(x=><p key={x.strategy}>{x.strategy}: calibrated target chance {percent(x.chance)}</p>)}
+            {r.result.evidenceGaps?.map(x=><p key={x.strategy}>{x.strategy}: {x.observedTrials} attested outcomes — more evidence needed</p>)}
+            {r.result.sensitivity?.map(x=><p key={x.riskAversion}>Risk aversion {x.riskAversion}: {x.preferred??"None"}</p>)}
+            {r.result.stress?.map(x=><p key={x.strategy}>{x.strategy}: target chance after 10-point score reduction {percent(x.targetChance)}</p>)}
+            {r.result.resourceRanking?.map(x=><p key={x.strategy}>{x.strategy}: resources {score(x.resources)}</p>)}
+            {r.result.headroom?.map(x=><p key={x.strategy}>{x.strategy}: remaining resource capacity {score(x.remaining)}</p>)}
+            {r.result.blocked?.map(x=><p key={x.strategy}>{x.strategy}: {x.reason==="additional-spend-blocked"?"Additional spending blocked":"Resource limit exceeded"}</p>)}
+          </details>
+        </>}
+      </article>)}
+      <div className="nexus-actions"><button type="button" disabled={locked} onClick={()=>void command({op:"status.refresh"})}>Refresh specialist review</button></div>
+    </>}
   </section>;
 }

@@ -42,6 +42,20 @@ The local model proposes 2–4 distinct strategies with 1–3 assumed outcome sc
 
 If the local host is busy, unavailable, produces incomplete output or lacks a configured model, manually enter strategies instead. Synthetic tests use mock provider responses and a dedicated CI loopback fixture, not a real model inference.
 
+## Agent coordination and independent specialist jobs
+
+After saving an evaluation (manual or reviewed local AI), open **Agent coordination → Request specialist review**. The existing operations registry includes a Quantum Review Coordinator, supervised by default. It creates/reuses three bounded named logical sub-agents on request:
+
+- **Outcome & Evidence Analyst:** ranks expected and calibrated target estimates; flags fewer than five matching attested outcomes as an evidence gap.
+- **Risk & Assumptions Challenger:** compares worst cases, sweeps risk aversion through 0, 0.25, 0.5, 0.75 and 1, and recomputes target attainment after subtracting 10 normalized score points from each scenario. These are sensitivity checks, not forecasts.
+- **Zero-Cost Resource Auditor:** ranks eligible resource usage, shows remaining capacity, and preserves all cost/resource exclusions.
+
+Each receives one ordinary, company-scoped, exact-payload research job. Supervised/approval-required modes require separate operator approval for each job; autonomous mode permits these specific internal calculations without separate approval. Start the existing `npm run operations:worker` on the authorized host to execute queued work, then refresh. The controller request itself never processes jobs. These are different deterministic assessment functions using the same saved inputs, **not three separately inferred AI answers**. No model, network, account, outreach or strategy execution is invoked.
+
+The assignment is bound to the saved evaluation digest, company policy revision, emergency-stop audit sequence and fixed specialist identities. Arbitrary job/scheduler routing is rejected; one review per evaluation is idempotent, and pending work expires after 24 hours (individual approvals retain the existing 30-minute expiry). A policy change, stop/release, missing permission or denial prevents a misleading combined result. If incomplete, evaluate a fresh decision before requesting another review. On the final successful job the worker atomically records the combined advisory report, retaining each role's preferred strategy and cautions; no voting override of the original risk-adjusted recommendation and no automated execution. Reviews are bounded by the existing 100-run retention limit.
+
+The API command is `{"op":"quantum.coordinate","tenant":"gulf-wing-cohosting","runId":"<saved run ID>"}`. The controller-only snapshot shows review state and the exact approval identifiers; existing approval endpoint semantics remain unchanged. Core/Galaxy/Graph and wallpaper export show the registered coordinator, available or instantiated specialists, actual jobs and inherited pause status. Private evaluations, findings, and evidence do not enter the shared graph.
+
 ## Release gates
 
 Local fixture tests exercise calculations, policy, records, calibration, company isolation, and shared graph rendering geometry. The dedicated controller form is implemented. The isolated CI workflow runs a pinned-framework build, type check and desktop/mobile browser regression tests. Real laptop installation/model-quality verification and actual quantum/distributed computing adapters remain separate future work. No merge to main or production deployment is authorized by this development change.
