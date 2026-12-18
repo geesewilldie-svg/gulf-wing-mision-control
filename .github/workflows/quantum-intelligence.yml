@@ -1,0 +1,33 @@
+name: Quantum Intelligence isolated tests
+on:
+  push:
+    branches: [codex/nexus-quantum-intelligence]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    env:
+      NEXUS_OPERATIONS_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Quantum engine and existing graph integration
+        run: >-
+          node --test
+          scripts/operations/quantum-intelligence.test.mjs
+          scripts/operations/agent-graph.test.mjs
+          scripts/operations/campaign-compliance.test.mjs
+          scripts/operations/campaign-manager.test.mjs
+          scripts/operations/content-marketing.test.mjs
+          scripts/operations/group-research.test.mjs
+          scripts/operations/performance-analyst.test.mjs
+          scripts/operations/subagents.test.mjs
+      - name: Demonstrate deterministic evaluation
+        run: node scripts/operations/quantum-demo.mjs

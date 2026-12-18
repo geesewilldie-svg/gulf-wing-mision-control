@@ -1,0 +1,35 @@
+# NEXUS Quantum Intelligence — development integration
+
+This is a bounded **classical, quantum-inspired** decision-support capability, not quantum hardware, quantum advantage, a new model provider, AGI, or autonomous execution. $0 incremental software cost: no packages, external network requests, GPU, paid APIs, models, or worker leases. Existing provider and company permissions are unchanged.
+
+## Implementation
+
+- `lib/operations/quantum-intelligence.mjs`: exact discrete scenario simulation for 2–12 candidates, up to 16 outcomes each. All scenario probabilities must sum to one. Score units are normalized 0–100; use the same metric across strategies. Options with positive incremental USD cost or over the operator's resource limit are excluded.
+- Independent logical pathways rank expected score, worst-case protection, calibrated target attainment, and resource consumption. Recommended option maximizes `(1-riskAversion)*expected + riskAversion*worstCase`; ties favor fewer resources then stable strategy ID. Rankings are advisory. Probabilities are assumptions supplied by the controller, not forecasts produced by a model. No action is dispatched.
+- Outcomes are registered only by an attesting controller with an opaque evidence identifier. Evidence is tenant scoped, deduplicated, and matched by objective, strategy and target. Calibrated target probability uses a ten-trial prior anchored to the supplied probability plus actual successes. This calibration is a separate confidence pathway; no automatic weight changes or claims of independently verified evidence.
+- Integration with existing authenticated same-origin controller POST `/api/sync/operations` and GET snapshot. Commands obey the company research permission, zero budget, and global/company pause. Records are bounded at 100 runs and 1200 feedback entries per tenant; when full the engine rejects new records rather than silently deleting evidence.
+- Core/Galaxy/Graph/wallpaper use their existing graph. Quantum Intelligence appears as an available compiled capability with four connected pathways, not registered or running agents. No scenario inputs, evidence or scores enter the graph. The global emergency stop marks pathways paused.
+
+## Run tests and demonstration
+
+```sh
+node --test scripts/operations/quantum-intelligence.test.mjs
+node scripts/operations/quantum-demo.mjs
+npm run test:operations
+```
+
+Example authenticated controller command body (existing pairing, origin, and controller checks apply):
+
+```json
+{"op":"quantum.evaluate","tenant":"gulf-wing-cohosting","input":{"objective":"crew-scheduling","target":70,"resourceLimit":4,"riskAversion":0.4,"candidates":[{"key":"stable","costUsd":0,"resources":2,"scenarios":[{"probability":0.5,"score":72},{"probability":0.5,"score":84}]},{"key":"volatile","costUsd":0,"resources":3,"scenarios":[{"probability":0.5,"score":40},{"probability":0.5,"score":100}]}]}}
+```
+
+The existing response snapshot includes `quantumIntelligence.recentRuns`; feedback requires the returned run ID, eligible strategy, actual score in the same units, an opaque evidence reference, and `operatorVerified:true`:
+
+```json
+{"op":"quantum.feedback","tenant":"gulf-wing-cohosting","runId":"<returned-run-id>","strategy":"stable","actualScore":78,"evidenceRef":"local-verified-record-001","operatorVerified":true}
+```
+
+## Release gates
+
+Local fixture tests exercise calculations, policy, records, calibration, company isolation, and shared graph rendering geometry. A dedicated form for human input/results, real laptop installation, Next.js production build, browser end-to-end verification, and actual quantum/distributed computing adapters remain separate future work. No merge to main or production deployment is authorized by this development change.
