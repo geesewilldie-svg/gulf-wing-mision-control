@@ -30,6 +30,10 @@ The existing response snapshot includes `quantumIntelligence.recentRuns`; feedba
 {"op":"quantum.feedback","tenant":"gulf-wing-cohosting","runId":"<returned-run-id>","strategy":"stable","actualScore":78,"evidenceRef":"local-verified-record-001","operatorVerified":true}
 ```
 
+## Mission Control control panel
+
+Pair a Controller device, open Nexus → Sales & Agents → Quantum Intelligence, choose a company, and enter consistent score/resource units. The fictional example is not saved until Evaluate strategies is selected. The panel shows each strategy's expected score, downside, risk, uncertainty, target probability, calibrated probability and resource/cost constraints. Choose from the latest five saved evaluations; record actual results only after checking the evidence through the existing controller command. The evidence reference is retained privately; the recent snapshot returns only an outcome summary. The shared Core/Galaxy/Graph capability stays separate from private decision records.
+
 ## Release gates
 
-Local fixture tests exercise calculations, policy, records, calibration, company isolation, and shared graph rendering geometry. A dedicated form for human input/results, real laptop installation, Next.js production build, browser end-to-end verification, and actual quantum/distributed computing adapters remain separate future work. No merge to main or production deployment is authorized by this development change.
+Local fixture tests exercise calculations, policy, records, calibration, company isolation, and shared graph rendering geometry. The dedicated controller form is implemented. The isolated CI workflow runs a pinned-framework build, type check and desktop/mobile browser regression tests. Real laptop installation, AI model-assisted reasoning and actual quantum/distributed computing adapters remain separate future work. No merge to main or production deployment is authorized by this development change.

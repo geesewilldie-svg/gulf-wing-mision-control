@@ -1,0 +1,181 @@
+import { useRef, useState, type FormEvent } from "react";
+
+type Draft = { id: number; key: string; costUsd: string; resources: string; scenarios: string };
+type Candidate = {
+  strategy: string; eligible: boolean; blockedReason: string | null; costUsd: number;
+  resources: number; expected: number; downside: number; uncertainty: number;
+  targetChance: number; calibratedTargetChance: number; observedTrials: number; utility: number;
+};
+type Run = {
+  id: string; at: string; objective: string; target: number; resourceLimit: number; riskAversion: number;
+  recommendation: string | null; candidates: Candidate[]; ranking: string[];
+  pathways: { expectedOutcome: string[]; downsideProtection: string[]; targetConfidence: string[]; resourceEfficiency: string[] };
+};
+type Feedback = { id: string; runId: string; strategy: string; actualScore: number; success: boolean };
+type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[] };
+type Props = { data: QuantumView; locked: boolean; command: (p: Record<string, unknown>) => Promise<any> };
+const blank = (id: number): Draft => ({ id, key: "", costUsd: "0", resources: "", scenarios: "" });
+const percent = (p: number) => (p * 100).toFixed(1) + "%";
+const score = (s: number) => Number(s.toFixed(2)).toLocaleString();
+const labels: [keyof Run["pathways"], string][] = [
+  ["expectedOutcome","Highest expected score"], ["downsideProtection","Best downside protection"],
+  ["targetConfidence","Highest calibrated target confidence"], ["resourceEfficiency","Lowest resource use"],
+];
+function number(value: string, name: string, min: number, max: number) {
+  const n = Number(value);
+  if (!value.trim() || !Number.isFinite(n) || n < min || n > max)
+    throw new Error(name + " must be between " + min + " and " + max + ".");
+  return n;
+}
+function parseOutcomes(value: string, name: string) {
+  const rows = value.trim().split(/\r?\n/);
+  if (rows.length > 16) throw new Error(name + ": no more than 16 scenarios.");
+  const scenarios = rows.map(row => {
+    const parts = row.split(",");
+    if (parts.length !== 2) throw new Error(name + ": enter one probability, score pair per line.");
+    return { probability: number(parts[0],"Probability",0,1), score: number(parts[1],"Score",0,100) };
+  });
+  if (Math.abs(scenarios.reduce((a,s)=>a+s.probability,0)-1)>1e-6)
+    throw new Error(name + ": scenario probabilities must sum to 1.");
+  return scenarios;
+}
+export default function QuantumIntelligence({data,locked,command}: Props) {
+  const nextId=useRef(3);
+  const [objective,setObjective]=useState("");
+  const [target,setTarget]=useState("70");
+  const [resourceLimit,setResourceLimit]=useState("4");
+  const [risk,setRisk]=useState("0.4");
+  const [drafts,setDrafts]=useState<Draft[]>(()=>[blank(1),blank(2)]);
+  const [error,setError]=useState("");
+  const [selected,setSelected]=useState("");
+  const blocked=locked||data.status!=="available";
+  const selectedRun=data.recentRuns.find(r=>r.id===selected)??data.recentRuns[0];
+  function update(id:number,k:keyof Omit<Draft,"id">,v:string) {
+    setDrafts(old=>old.map(d=>d.id===id?{...d,[k]:v}:d));
+  }
+  function example() {
+    setObjective("example-crew-scheduling");setTarget("70");setResourceLimit("4");setRisk("0.4");
+    setDrafts([
+      {id:nextId.current++,key:"stable",costUsd:"0",resources:"2",scenarios:"0.5, 72\n0.5, 84"},
+      {id:nextId.current++,key:"volatile",costUsd:"0",resources:"3",scenarios:"0.5, 40\n0.5, 100"},
+      {id:nextId.current++,key:"paid",costUsd:"1",resources:"1",scenarios:"1, 100"}
+    ]);setError("");
+  }
+  async function evaluate(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if(blocked)return;
+    setError("");
+    try {
+      const previous=new Set(data.recentRuns.map(r=>r.id));
+      const candidates=drafts.map(d=>({key:d.key.trim(),
+        costUsd:number(d.costUsd,"Additional cost",0,1000000),
+        resources:number(d.resources,"Resource use",0,1000000),
+        scenarios:parseOutcomes(d.scenarios,d.key||"Strategy")}));
+      if(new Set(candidates.map(c=>c.key)).size!==candidates.length)throw Error("Every strategy needs a unique identifier.");
+      const result=await command({op:"quantum.evaluate",input:{objective:objective.trim(),
+        target:number(target,"Target score",0,100),resourceLimit:number(resourceLimit,"Resource limit",0,1000000),
+        riskAversion:number(risk,"Risk aversion",0,1),candidates}});
+      const latest=result?.quantumIntelligence?.recentRuns?.find((r:Run)=>!previous.has(r.id));
+      if(latest)setSelected(latest.id);
+    } catch(e) {setError(e instanceof Error?e.message:"Invalid evaluation input.");}
+  }
+  return <section aria-label="Quantum Intelligence control panel" className="quantum-panel">
+    <section className="nexus-card">
+      <h3>Quantum Intelligence</h3>
+      <p>Compare strategies with local, classical scenario analysis. Recommendations are advisory; no actions or paid model requests are sent.</p>
+      <dl className="ops-metrics">
+        <div><dt>Availability</dt><dd>{data.status}</dd></div>
+        <div><dt>Incremental spending limit</dt><dd>${data.budgetUsd}</dd></div>
+        <div><dt>Saved evaluations</dt><dd>{data.runCount}</dd></div>
+        <div><dt>Attested outcomes</dt><dd>{data.feedbackCount}</dd></div>
+      </dl>
+      {data.status!=="available"&&<p role="status">Evaluation and feedback are blocked by the current company or emergency-stop policy.</p>}
+      <div className="nexus-actions"><button type="button" disabled={blocked} onClick={example}>Load fictional example</button></div>
+      <form onSubmit={evaluate}>
+        <h4>Decision setup</h4>
+        {error&&<p role="alert">{error}</p>}
+        <div className="quantum-grid">
+          <label>Objective ID<input required maxLength={80} pattern="(?:[a-zA-Z0-9_]|-)+" value={objective} onChange={e=>setObjective(e.target.value)} disabled={blocked} placeholder="crew-scheduling"/></label>
+          <label>Target score (0–100)<input required type="number" min="0" max="100" step="any" value={target} onChange={e=>setTarget(e.target.value)} disabled={blocked}/></label>
+          <label>Resource limit<input required type="number" min="0" max="1000000" step="any" value={resourceLimit} onChange={e=>setResourceLimit(e.target.value)} disabled={blocked}/></label>
+          <label>Risk aversion (0–1)<input required type="number" min="0" max="1" step="any" value={risk} onChange={e=>setRisk(e.target.value)} disabled={blocked}/></label>
+        </div>
+        <p>Use one consistent 0–100 outcome measure and resource unit for all strategies. Enter assumed scenario probabilities from 0 to 1, totaling 1 per strategy.</p>
+        {drafts.map((d,i)=><fieldset className="quantum-candidate" key={d.id}>
+          <legend>Strategy {i+1}</legend>
+          <div className="quantum-grid">
+            <label>Strategy {i+1} ID<input required maxLength={80} pattern="(?:[a-zA-Z0-9_]|-)+" value={d.key} onChange={e=>update(d.id,"key",e.target.value)} disabled={blocked}/></label>
+            <label>Additional cost (USD)<input required type="number" min="0" max="1000000" step="any" value={d.costUsd} onChange={e=>update(d.id,"costUsd",e.target.value)} disabled={blocked}/></label>
+            <label>Resources used<input required type="number" min="0" max="1000000" step="any" value={d.resources} onChange={e=>update(d.id,"resources",e.target.value)} disabled={blocked}/></label>
+          </div>
+          <label>Scenario outcomes (probability, score)<textarea required rows={3} maxLength={1200} value={d.scenarios} onChange={e=>update(d.id,"scenarios",e.target.value)} disabled={blocked} placeholder={"0.5, 72\n0.5, 84"}/></label>
+          <div className="nexus-actions"><button type="button" disabled={blocked||drafts.length<=2} onClick={()=>setDrafts(old=>old.filter(x=>x.id!==d.id))}>Remove strategy {i+1}</button></div>
+        </fieldset>)}
+        <div className="nexus-actions">
+          <button type="button" disabled={blocked||drafts.length>=12} onClick={()=>{const draft=blank(nextId.current++);setDrafts(old=>[...old,draft]);}}>Add strategy</button>
+          <button type="submit" disabled={blocked}>Evaluate strategies</button>
+        </div>
+      </form>
+    </section>
+    <section className="nexus-card" aria-label="Quantum evaluation results">
+      <h3>Evaluation results</h3>
+      {!selectedRun?<p>No evaluations saved for this company yet.</p>:<>
+        <label>Saved evaluation<select value={selectedRun.id} onChange={e=>setSelected(e.target.value)} disabled={locked}>
+          {data.recentRuns.map(r=><option key={r.id} value={r.id}>{r.objective} · {new Date(r.at).toLocaleString()}</option>)}
+        </select></label>
+        <article className="quantum-recommendation">
+          <h4>Recommended strategy</h4>
+          <p className="quantum-recommended-value">{selectedRun.recommendation??"No eligible strategy"}</p>
+          <p>Target score: {selectedRun.target} · Resource limit: {selectedRun.resourceLimit} · Risk aversion: {selectedRun.riskAversion}</p>
+          <p>{selectedRun.ranking.length?"Ranked by risk-adjusted score; additional spending is blocked.":"All strategies exceeded an entered cost or resource constraint."}</p>
+        </article>
+        <h4>Independent reasoning pathways</h4>
+        <dl className="ops-metrics">
+          {labels.map(([key,label])=><div key={key}><dt>{label}</dt><dd>{selectedRun.pathways[key][0]??"None"}</dd></div>)}
+        </dl>
+        <h4>Strategy comparison</h4>
+        {selectedRun.candidates.map(c=><article className="quantum-result" key={c.strategy}>
+          <h4>{c.strategy} · {c.eligible?"Eligible":c.blockedReason==="additional-spend-blocked"?"Blocked: additional spending":"Blocked: resource limit"}</h4>
+          <dl className="ops-metrics">
+            <div><dt>Expected score</dt><dd>{score(c.expected)}</dd></div>
+            <div><dt>Worst case</dt><dd>{score(c.downside)}</dd></div>
+            <div><dt>Uncertainty (SD)</dt><dd>{score(c.uncertainty)}</dd></div>
+            <div><dt>Scenario target chance</dt><dd>{percent(c.targetChance)}</dd></div>
+            <div><dt>Calibrated target chance</dt><dd>{percent(c.calibratedTargetChance)} ({c.observedTrials} outcomes)</dd></div>
+            <div><dt>Risk-adjusted score</dt><dd>{score(c.utility)}</dd></div>
+            <div><dt>Resources</dt><dd>{score(c.resources)}</dd></div>
+            <div><dt>Entered cost</dt><dd>${c.costUsd.toLocaleString()}</dd></div>
+          </dl>
+        </article>)}
+        <p>Probabilities are supplied assumptions, not independently validated predictions. Calibration uses attested actual outcomes for matching objective, strategy and target.</p>
+        <OutcomeForm key={selectedRun.id} run={selectedRun} feedback={(data.recentFeedback??[]).filter(f=>f.runId===selectedRun.id)} locked={blocked} command={command}/>
+      </>}
+    </section>
+  </section>;
+}
+function OutcomeForm({run,feedback,locked,command}:{run:Run;feedback:Feedback[];locked:boolean;command:Props["command"]}) {
+  const eligible=run.candidates.filter(c=>c.eligible&&!feedback.some(f=>f.strategy===c.strategy));
+  const [strategy,setStrategy]=useState("");
+  const [actual,setActual]=useState("");
+  const [reference,setReference]=useState("");
+  const [verified,setVerified]=useState(false);
+  const selected=eligible.some(c=>c.strategy===strategy)?strategy:eligible[0]?.strategy??"";
+  async function save(e:FormEvent<HTMLFormElement>) {
+    e.preventDefault();if(locked||!selected||!verified)return;
+    const result=await command({op:"quantum.feedback",runId:run.id,strategy:selected,
+      actualScore:Number(actual),evidenceRef:reference.trim(),operatorVerified:true});
+    if(result){setActual("");setReference("");setVerified(false);}
+  }
+  return <section aria-label="Record operator-attested outcome">
+    <h4>Outcome evidence</h4>
+    {feedback.map(f=><p key={f.id}>{f.strategy}: actual score {score(f.actualScore)} · {f.success?"Target met":"Target not met"} · Operator-attested</p>)}
+    {!eligible.length?<p>No eligible strategy remains available for new feedback.</p>:<form onSubmit={save}>
+      <label>Strategy actually used<select required value={selected} onChange={e=>setStrategy(e.target.value)} disabled={locked}>
+        {eligible.map(c=><option key={c.strategy}>{c.strategy}</option>)}</select></label>
+      <label>Observed score (0–100)<input required type="number" min="0" max="100" step="any" value={actual} onChange={e=>setActual(e.target.value)} disabled={locked}/></label>
+      <label>Evidence record ID<input required pattern="(?:[a-zA-Z0-9_]|-)+" maxLength={80} value={reference} onChange={e=>setReference(e.target.value)} disabled={locked} placeholder="local-record-001"/></label>
+      <label className="business-check"><input type="checkbox" required checked={verified} onChange={e=>setVerified(e.target.checked)} disabled={locked}/>I verified this observed result against the referenced record.</label>
+      <div className="nexus-actions"><button type="submit" disabled={locked||!verified}>Record outcome</button></div>
+    </form>}
+  </section>;
+}

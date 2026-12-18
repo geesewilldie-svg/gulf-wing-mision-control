@@ -378,3 +378,34 @@
   max-width: 100%;
   min-width: 0;
 }
+
+/* Quantum control panel follows the shared form, card and touch-target scale. */
+.quantum-panel .quantum-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 0 var(--nexus-space-4);
+}
+.quantum-panel .quantum-grid > label, .quantum-panel .quantum-candidate {
+  min-width: 0;
+}
+.quantum-panel .quantum-candidate {
+  margin-block: var(--nexus-space-4);
+  padding: var(--nexus-space-4);
+}
+.quantum-panel :is(input, textarea, select) {
+  width: 100%;
+  box-sizing: border-box;
+}
+.quantum-panel input[type="checkbox"] { width: auto; }
+.quantum-panel .quantum-recommendation,
+.quantum-panel .quantum-result {
+  border: 1px solid #284963;
+  border-radius: var(--nexus-space-3);
+  padding: var(--nexus-space-4);
+  overflow-wrap: anywhere;
+}
+.quantum-panel .quantum-recommended-value {
+  color: var(--cyan);
+  font-size: clamp(1.25rem, 2vw, 1.75rem);
+  font-weight: 700;
+}

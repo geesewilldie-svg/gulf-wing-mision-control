@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import AcquisitionConnections from "./acquisition-connections";
 import ClientSuccess from "./client-success";
 import CampaignCompliance from "./campaign-compliance";
+import QuantumIntelligence from "./quantum-intelligence";
 type Snapshot = Record<string, any>;
 export default function AgentOperations({ disabled }: { disabled: boolean }) {
   const [company, setCompany] = useState("gulf-wing-cohosting"),
@@ -173,6 +174,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
             "Lead radar & CRM",
             "Client success",
             "Campaign compliance",
+            "Quantum Intelligence",
             "Import records",
             "Inbox & drafts",
             "Agents & jobs",
@@ -192,6 +194,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       </section>
       {data && (
         <>
+          {section === "Quantum Intelligence" && data.quantumIntelligence && <QuantumIntelligence key={company} data={data.quantumIntelligence} locked={locked} command={command} />}
           {section === "Dashboard" && <AcquisitionConnections key={company} tenant={company} />}
           {section === "Client success" && data.clientSuccess && <ClientSuccess key={company} data={data.clientSuccess} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="client-success"))} agent={data.agents.find((a:any)=>a.id==="client-success")} />}
           {section === "Campaign compliance" && data.campaignCompliance && <CampaignCompliance key={company} data={data.campaignCompliance} leads={data.leads} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="campaign-compliance"))} agent={data.agents.find((a:any)=>a.id==="campaign-compliance")} />}

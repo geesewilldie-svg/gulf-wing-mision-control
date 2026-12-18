@@ -69,7 +69,11 @@ test("attested actual outcomes calibrate matching strategies, prevent duplicates
   const feedback={runId:run.id,strategy:"stable",actualScore:55,evidenceRef:"observed-fixture-1",operatorVerified:true};
   assert.throws(()=>cmd(s,"quantum.feedback",{...feedback,operatorVerified:false}),/attest/);
   assert.throws(()=>cmd(s,"quantum.feedback",{...feedback,strategy:"paid"}),/eligible/);
-  cmd(s,"quantum.feedback",feedback);
+  const saved=cmd(s,"quantum.feedback",feedback).quantumIntelligence;
+  assert.equal(saved.recentFeedback[0].actualScore,55);
+  assert.equal(saved.recentFeedback[0].strategy,"stable");
+  assert.equal(saved.recentFeedback[0].success,false);
+  assert.doesNotMatch(JSON.stringify(saved), /observed-fixture-1/);
   assert.throws(()=>cmd(s,"quantum.feedback",feedback),/already/);
   const next=cmd(s,"quantum.evaluate",{input:input()}).quantumIntelligence.recentRuns.find(r=>r.id!==run.id);
   assert.equal(next.candidates[0].observedTrials,1);
@@ -79,6 +83,7 @@ test("attested actual outcomes calibrate matching strategies, prevent duplicates
   s.tx(()=>s.createTenant("fixture-company","Fixture Company",actor));
   assert.throws(()=>cmd(s,"quantum.feedback",feedback,"fixture-company"),/not found/);
   const other=cmd(s,"quantum.evaluate",{input:input()},"fixture-company").quantumIntelligence;
+  assert.deepEqual(other.recentFeedback,[]);
   assert.equal(other.feedbackCount,0);assert.equal(other.recentRuns[0].candidates[0].observedTrials,0);
 });
 test("tenant pause, zero-dollar policy and research permission remain authoritative",t=>{
