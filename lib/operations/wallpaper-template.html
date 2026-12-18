@@ -23,13 +23,13 @@ let graph=null,w=0,h=0,last=0,time=0,paused=false,page=0,loadedStamp="",loading=
 function roster(){
   if(!graph)return;
   names.replaceChildren();
-  const all=graph.nodes.filter(n=>n.group==="agent"||n.group==="subagent");
+  const all=graph.nodes.filter(n=>n.group==="agent"||n.group==="subagent"||n.group==="specialist");
   const size=Math.max(4,Math.floor(innerHeight*.31/22)),pages=Math.max(1,Math.ceil(all.length/size));
   page%=pages;
   for(const n of all.slice(page*size,(page+1)*size)){
     const row=document.createElement("div");row.className="name";
     const dot=document.createElement("span");dot.className="dot";dot.style.background=palette[n.group];
-    const label=document.createElement("span");label.textContent=n.label+(n.group==="subagent"?" · child":"");
+    const label=document.createElement("span");label.textContent=n.label+(n.group==="subagent"?" · child":n.group==="specialist"?" · available":"");
     row.append(dot,label);names.append(row);
   }
   const caption=document.createElement("div");caption.textContent="Page "+(page+1)+" / "+pages;names.append(caption);
@@ -37,9 +37,10 @@ function roster(){
 function statusText(){
   if(!graph)return;
   const count=graph.nodes.filter(n=>n.group==="agent"||n.group==="subagent").length,
+    available=graph.nodes.filter(n=>n.group==="specialist").length,
     children=graph.nodes.filter(n=>n.group==="subagent").length,
     fresh=Date.now()-Date.parse(graph.generatedAt)<45000;
-  status.textContent=count+" registered workers · "+children+" sub-agents · "+graph.environment+
+  status.textContent=count+" registered workers · "+children+" sub-agents · "+available+" available specialists · "+graph.environment+
     " environment · "+(fresh?(graph.workerOnline?"Worker online":"Worker offline"):"Last known snapshot; export not refreshing")+
     " · sparks show links, not live activity";
   canvas.setAttribute("aria-label","NEXUS Core network showing "+graph.nodes.length+" connected nodes");
