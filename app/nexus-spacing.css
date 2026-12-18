@@ -409,3 +409,14 @@
   font-size: clamp(1.25rem, 2vw, 1.75rem);
   font-weight: 700;
 }
+
+.quantum-panel [role="alert"] { color: #ffc6a4; }
+.quantum-panel { padding-bottom: var(--nexus-space-8); }
+.quantum-panel :is(input,select,textarea,button) { scroll-margin-block-end: calc(var(--nexus-space-8) * 3); }
+@media (max-width: 600px) {
+  .quantum-panel .ops-metrics {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: var(--nexus-space-3);
+  }
+  .quantum-panel .ops-metrics > div { min-width: 0; overflow-wrap: anywhere; }
+}

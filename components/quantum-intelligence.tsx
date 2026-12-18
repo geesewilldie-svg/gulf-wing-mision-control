@@ -91,7 +91,7 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
       </dl>
       {data.status!=="available"&&<p role="status">Evaluation and feedback are blocked by the current company or emergency-stop policy.</p>}
       <div className="nexus-actions"><button type="button" disabled={blocked} onClick={example}>Load fictional example</button></div>
-      <form onSubmit={evaluate}>
+      <form onSubmit={evaluate} onChange={()=>{if(error)setError("");}}>
         <h4>Decision setup</h4>
         {error&&<p role="alert">{error}</p>}
         <div className="quantum-grid">
@@ -121,8 +121,9 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
       <h3>Evaluation results</h3>
       {!selectedRun?<p>No evaluations saved for this company yet.</p>:<>
         <label>Saved evaluation<select value={selectedRun.id} onChange={e=>setSelected(e.target.value)} disabled={locked}>
-          {data.recentRuns.map(r=><option key={r.id} value={r.id}>{r.objective} · {new Date(r.at).toLocaleString()}</option>)}
+          {data.recentRuns.map(r=><option key={r.id} value={r.id}>{r.objective.length>18?r.objective.slice(0,17)+"…":r.objective} · {new Date(r.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</option>)}
         </select></label>
+        <p>Objective: {selectedRun.objective} · Saved {new Date(selectedRun.at).toLocaleString()}</p>
         <article className="quantum-recommendation">
           <h4>Recommended strategy</h4>
           <p className="quantum-recommended-value">{selectedRun.recommendation??"No eligible strategy"}</p>

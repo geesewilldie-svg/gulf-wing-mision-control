@@ -28,10 +28,11 @@ test("Quantum controller: evaluate, review constraints, record feedback, calibra
   await expect(panel.getByRole("alert")).toContainText("probabilities must sum to 1");
   expect((await (await page.request.get("/api/sync/operations")).json()).quantumIntelligence.runCount).toBe(initial.quantumIntelligence.runCount);
   await panel.getByLabel("Scenario outcomes (probability, score)").first().fill("0.5, 72\n0.5, 84");
+  await expect(panel.getByRole("alert")).toHaveCount(0);
   await panel.getByRole("button",{name:"Add strategy",exact:true}).click();
   await expect(panel.getByRole("group",{name:"Strategy 4"})).toBeVisible();
   await panel.getByRole("button",{name:"Remove strategy 4"}).click();
-  await panel.getByRole("heading",{name:"Decision setup"}).scrollIntoViewIfNeeded();
+  await panel.getByRole("heading",{name:"Decision setup"}).evaluate(el=>el.scrollIntoView({block:"start"}));
   console.log("QUANTUM_FORM_"+info.project.name+":"+ (await page.screenshot({type:"jpeg",quality:35})).toString("base64"));
   await panel.getByRole("button",{name:"Evaluate strategies"}).click();
   const results=panel.getByRole("region",{name:"Quantum evaluation results"});
@@ -57,7 +58,7 @@ test("Quantum controller: evaluate, review constraints, record feedback, calibra
   expect(JSON.stringify(after.quantumIntelligence)).not.toContain("fixture-observed-"+info.project.name);
   await panel.getByRole("button",{name:"Evaluate strategies"}).click();
   await expect(results.getByText("90.9% (1 outcomes)",{exact:true})).toBeVisible();
-  await results.getByRole("heading",{name:"Recommended strategy"}).scrollIntoViewIfNeeded();
+  await results.locator(".quantum-recommendation").evaluate(el=>el.scrollIntoView({block:"start"}));
   console.log("QUANTUM_RESULT_"+info.project.name+":"+ (await page.screenshot({type:"jpeg",quality:35})).toString("base64"));
 
   // All editable controls and cards must fit the panel and viewport on both configured projects.
