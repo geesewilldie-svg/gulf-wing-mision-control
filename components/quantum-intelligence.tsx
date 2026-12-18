@@ -130,7 +130,7 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
       </dl>
       {data.status!=="available"&&<p role="status">Evaluation and feedback are blocked by the current company or emergency-stop policy.</p>}
       <div className="nexus-actions"><button type="button" disabled={blocked} onClick={example}>Load fictional example</button></div>
-      <form onSubmit={evaluate} onChange={e=>{if(error)setError("");if((e.target as HTMLInputElement).name!=="quantum-operator-review")setReviewed(false);}}>
+      <form onSubmit={evaluate} onChange={e=>{if(error)setError("");const target:EventTarget=e.target;if(!(target instanceof HTMLInputElement&&target.name==="quantum-operator-review"))setReviewed(false);}}>
         <h4>Decision setup</h4>
         {error&&<p role="alert">{error}</p>}
         <div className="quantum-grid">
