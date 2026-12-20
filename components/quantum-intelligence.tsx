@@ -13,10 +13,12 @@ type Proposal = { id:string; at:string; model:ModelIdentity; scoreMeasure:string
     candidates:{key:string;costUsd:number;resources:number;scenarios:{probability:number;score:number}[]}[]};
   notes:{key:string;summary:string}[];
 };
+type BusinessPair={campaignId:string;channel:string;prior:{id:string;revision:number;start:number;end:number;values:Record<string,number|null>};current:{id:string;revision:number;start:number;end:number;values:Record<string,number|null>};availableMetrics:string[];signals:string[]};
+type BusinessContext={currentObservationId:string;metric:string;benchmark:number|null;resourceUnit:string;scoreMeasure:string;objective:string;checkpoint:string;pair:BusinessPair;priorScore:number;currentScore:number};
 type Run = {
   id: string; at: string; objective: string; target: number; resourceLimit: number; riskAversion: number;
   recommendation: string | null; candidates: Candidate[]; ranking: string[];
-  source?:string; provenance?:{proposalId:string; model:ModelIdentity;scoreMeasure:string;resourceUnit:string;inputEdited:boolean};
+  source?:string; businessEvidence?:BusinessContext; provenance?:{proposalId:string; model:ModelIdentity;scoreMeasure:string;resourceUnit:string;inputEdited:boolean};
   pathways: { expectedOutcome: string[]; downsideProtection: string[]; targetConfidence: string[]; resourceEfficiency: string[] };
 };
 type Feedback = { id: string; runId: string; strategy: string; actualScore: number; success: boolean };
@@ -35,7 +37,7 @@ type AdaptiveGoal={runId:string;objective:string;available:boolean;checkpoint:st
   focus:string|null;disposition:string;newOutcomes:number;additionalSpendUsd:number;obstacles:string[];
   alternatives:{strategy:string;priorChance:number;currentChance:number;observedTrials:number;newTrials:number;misses:number;utility:number;downside:number;resources:number}[];
   blocked:{strategy:string;reason:string}[]};
-type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[]; reviews?:CouncilReview[]; adaptiveGoals?:AdaptiveGoal[] };
+type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[]; reviews?:CouncilReview[]; adaptiveGoals?:AdaptiveGoal[]; businessComparisons?:{pairCount:number;comparisons:BusinessPair[];limited:boolean;basis:string} };
 type Props = { data: QuantumView; locked: boolean; command: (p: Record<string, unknown>) => Promise<any> };
 const blank = (id: number): Draft => ({ id, key: "", costUsd: "0", resources: "", scenarios: "" });
 const percent = (p: number) => (p * 100).toFixed(1) + "%";
@@ -76,6 +78,13 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
   const [resourceUnit,setResourceUnit]=useState("");
   const [proposal,setProposal]=useState<Proposal|null>(null);
   const [reviewed,setReviewed]=useState(false);
+  const [business,setBusiness]=useState<BusinessContext|null>(null);
+  const [businessPair,setBusinessPair]=useState("");
+  const [metric,setMetric]=useState("conversion");
+  const [benchmark,setBenchmark]=useState("20");
+  const [businessUnit,setBusinessUnit]=useState("staff-hours");
+  const pairs=data.businessComparisons?.comparisons??[];
+  const pair=pairs.find(p=>p.current.id===businessPair)??pairs[0];
   const blocked=locked||data.status!=="available";
   const selectedRun=data.recentRuns.find(r=>r.id===selected)??data.recentRuns[0];
   function update(id:number,k:keyof Omit<Draft,"id">,v:string) {
@@ -83,11 +92,11 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
     setReviewed(false);
   }
   function discard() {
-    setProposal(null);setReviewed(false);setError("");
+    setProposal(null);setBusiness(null);setReviewed(false);setError("");
     setDrafts([blank(nextId.current++),blank(nextId.current++)]);
   }
   function loadProposal(p:Proposal) {
-    setProposal(p);setReviewed(false);setError("");
+    setBusiness(null);setProposal(p);setReviewed(false);setError("");
     setObjective(p.input.objective);setTarget(String(p.input.target));
     setResourceLimit(String(p.input.resourceLimit));setRisk(String(p.input.riskAversion));
     setScoreMeasure(p.scoreMeasure);setResourceUnit(p.resourceUnit);
@@ -106,8 +115,16 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
       if(result?.proposal)loadProposal(result.proposal);
     }catch(e){setError(e instanceof Error?e.message:"Could not prepare local AI strategies.");}
   }
+  async function loadBusiness(){
+    if(blocked||!pair)return;
+    setError("");
+    try{
+      const result=await command({op:"quantum.business.preview",currentObservationId:pair.current.id,metric,benchmark:metric==="leads"?number(benchmark,"Lead benchmark",1,1e12):null,resourceUnit:businessUnit});
+      if(result?.businessContext){const b:BusinessContext=result.businessContext;discard();setBusiness(b);setObjective(b.objective);}
+    }catch(e){setError(e instanceof Error?e.message:"Could not load business benchmarks.");}
+  }
   function example() {
-    setProposal(null);setReviewed(false);
+    setProposal(null);setBusiness(null);setReviewed(false);
     setObjective("example-crew-scheduling");setTarget("70");setResourceLimit("4");setRisk("0.4");
     setDrafts([
       {id:nextId.current++,key:"stable",costUsd:"0",resources:"2",scenarios:"0.5, 72\n0.5, 84"},
@@ -117,7 +134,7 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
   }
   async function evaluate(e:FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if(blocked||(proposal&&!reviewed))return;
+    if(blocked||((proposal||business)&&!reviewed))return;
     setError("");
     try {
       const previous=new Set(data.recentRuns.map(r=>r.id));
@@ -129,9 +146,9 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
       const result=await command({op:"quantum.evaluate",input:{objective:objective.trim(),
         target:number(target,"Target score",0,100),resourceLimit:number(resourceLimit,"Resource limit",0,1000000),
         riskAversion:number(risk,"Risk aversion",0,1),candidates},
-        ...(proposal?{proposalId:proposal.id,operatorReviewed:reviewed}:{})});
+        ...(business?{businessEvidence:{currentObservationId:business.currentObservationId,metric:business.metric,benchmark:business.benchmark,resourceUnit:business.resourceUnit,checkpoint:business.checkpoint},operatorReviewed:reviewed}:proposal?{proposalId:proposal.id,operatorReviewed:reviewed}:{})});
       const latest=result?.quantumIntelligence?.recentRuns?.find((r:Run)=>!previous.has(r.id));
-      if(latest){setSelected(latest.id);if(proposal)discard();}
+      if(latest){setSelected(latest.id);if(proposal||business)discard();}
     } catch(e) {setError(e instanceof Error?e.message:"Invalid evaluation input.");}
   }
   return <section aria-label="Quantum Intelligence control panel" className="quantum-panel">
@@ -146,11 +163,34 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
       </dl>
       {data.status!=="available"&&<p role="status">Evaluation and feedback are blocked by the current company or emergency-stop policy.</p>}
       <div className="nexus-actions"><button type="button" disabled={blocked} onClick={example}>Load fictional example</button></div>
+      <details>
+        <summary>Business intelligence benchmarks ({data.businessComparisons?.pairCount??0} comparable periods)</summary>
+        <p>Performance Analyst and Campaign Manager evidence. Historical results only; no future revenue, probability or cost is inferred.</p>
+        {!pair?<p>No comparable completed periods. Record two adjacent equal-length observations for the same campaign, channel and account.</p>:<>
+          <div className="quantum-grid">
+            <label>Comparable campaign periods<select value={pair.current.id} onChange={e=>setBusinessPair(e.target.value)} disabled={blocked||!!business||!!proposal}>{pairs.map(p=><option key={p.current.id} value={p.current.id}>{p.campaignId} · {p.channel} · {new Date(p.current.start).toISOString().slice(0,10)} · {p.current.id.slice(0,8)}</option>)}</select></label>
+            <label>Business outcome measure<select value={metric} onChange={e=>setMetric(e.target.value)} disabled={blocked||!!business||!!proposal}><option value="conversion">Lead conversion percent</option><option value="margin">Attributed contribution margin percent</option><option value="leads">Lead target attainment</option></select></label>
+            {metric==="leads"&&<label>Lead benchmark<input type="number" min="1" step="1" value={benchmark} onChange={e=>setBenchmark(e.target.value)} disabled={blocked||!!business||!!proposal}/></label>}
+            <label>Business resource unit<input value={businessUnit} maxLength={80} onChange={e=>setBusinessUnit(e.target.value)} disabled={blocked||!!business||!!proposal}/></label>
+          </div>
+          {pair.signals.map(signal=><p key={signal}>{signal}</p>)}
+          <p>Available measures: {pair.availableMetrics.join(", ")||"None — incomplete evidence"}.</p>
+          <div className="nexus-actions"><button type="button" disabled={blocked||!!business||!!proposal||!pair.availableMetrics.includes(metric)} onClick={()=>void loadBusiness()}>Load business benchmarks</button></div>
+        </>}
+      </details>
+      {business&&<article className="quantum-recommendation" aria-label="Business benchmark review">
+        <h4>Review historical business benchmarks</h4>
+        <p>{business.scoreMeasure} · Resource unit: {business.resourceUnit}</p>
+        <p>Prior normalized score: {score(business.priorScore)} · Current normalized score: {score(business.currentScore)}</p>
+        <p>Raw values: {business.pair.prior.values[business.metric]} → {business.pair.current.values[business.metric]}; source revisions {business.pair.prior.revision} and {business.pair.current.revision}. These records are Controller-attested, not independently audited.</p>
+        <p>Enter prospective strategies and probabilities yourself. Historical changes do not predict future results.</p>
+        <button type="button" onClick={discard}>Discard business benchmarks</button>
+      </article>}
       <form onSubmit={evaluate} onChange={e=>{if(error)setError("");const target:EventTarget=e.target;if(!(target instanceof HTMLInputElement&&target.name==="quantum-operator-review"))setReviewed(false);}}>
         <h4>Decision setup</h4>
         {error&&<p role="alert">{error}</p>}
         <div className="quantum-grid">
-          <label>Objective ID<input required maxLength={80} pattern="(?:[a-zA-Z0-9_]|-)+" value={objective} onChange={e=>setObjective(e.target.value)} disabled={blocked||!!proposal} placeholder="crew-scheduling"/></label>
+          <label>Objective ID<input required maxLength={80} pattern="(?:[a-zA-Z0-9_]|-)+" value={objective} onChange={e=>setObjective(e.target.value)} disabled={blocked||!!proposal||!!business} placeholder="crew-scheduling"/></label>
           <label>Target score (0–100)<input required type="number" min="0" max="100" step="any" value={target} onChange={e=>setTarget(e.target.value)} disabled={blocked}/></label>
           <label>Resource limit<input required type="number" min="0" max="1000000" step="any" value={resourceLimit} onChange={e=>setResourceLimit(e.target.value)} disabled={blocked}/></label>
           <label>Risk aversion (0–1)<input required type="number" min="0" max="1" step="any" value={risk} onChange={e=>setRisk(e.target.value)} disabled={blocked}/></label>
@@ -158,14 +198,14 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
         <details>
           <summary>Generate strategies with NEXUS AI</summary>
           <p>Uses the configured local model only. Only the typed decision details are sent to the local model; no company files or external providers. The results are unverified estimates for your review.</p>
-          <label>Decision goal<textarea rows={3} maxLength={600} value={goal} onChange={e=>setGoal(e.target.value)} disabled={blocked||!!proposal} placeholder="What decision should NEXUS compare?"/></label>
+          <label>Decision goal<textarea rows={3} maxLength={600} value={goal} onChange={e=>setGoal(e.target.value)} disabled={blocked||!!proposal||!!business} placeholder="What decision should NEXUS compare?"/></label>
           <div className="quantum-grid">
-            <label>Outcome measure (score 0–100)<input maxLength={120} value={scoreMeasure} onChange={e=>setScoreMeasure(e.target.value)} disabled={blocked||!!proposal} placeholder="Guest-ready quality"/></label>
-            <label>Resource unit<input maxLength={80} value={resourceUnit} onChange={e=>setResourceUnit(e.target.value)} disabled={blocked||!!proposal} placeholder="crew-hours"/></label>
+            <label>Outcome measure (score 0–100)<input maxLength={120} value={scoreMeasure} onChange={e=>setScoreMeasure(e.target.value)} disabled={blocked||!!proposal||!!business} placeholder="Guest-ready quality"/></label>
+            <label>Resource unit<input maxLength={80} value={resourceUnit} onChange={e=>setResourceUnit(e.target.value)} disabled={blocked||!!proposal||!!business} placeholder="crew-hours"/></label>
           </div>
           <div className="nexus-actions">
-            <button type="button" disabled={blocked||!!proposal} onClick={()=>void generate()}>Generate local AI draft</button>
-            {data.recentProposals?.[0]&&!proposal&&<button type="button" disabled={blocked} onClick={()=>loadProposal(data.recentProposals![0])}>Resume latest AI draft</button>}
+            <button type="button" disabled={blocked||!!proposal||!!business} onClick={()=>void generate()}>Generate local AI draft</button>
+            {data.recentProposals?.[0]&&!proposal&&!business&&<button type="button" disabled={blocked} onClick={()=>loadProposal(data.recentProposals![0])}>Resume latest AI draft</button>}
           </div>
         </details>
         {proposal&&<article className="quantum-recommendation" aria-label="Local AI draft review">
@@ -188,10 +228,10 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
           <label>Scenario outcomes (probability, score)<textarea required rows={3} maxLength={1200} value={d.scenarios} onChange={e=>update(d.id,"scenarios",e.target.value)} disabled={blocked} placeholder={"0.5, 72\n0.5, 84"}/></label>
           <div className="nexus-actions"><button type="button" disabled={blocked||drafts.length<=2} onClick={()=>{setReviewed(false);setDrafts(old=>old.filter(x=>x.id!==d.id));}}>Remove strategy {i+1}</button></div>
         </fieldset>)}
-        {proposal&&<label className="business-check"><input type="checkbox" name="quantum-operator-review" checked={reviewed} onChange={e=>setReviewed(e.target.checked)} disabled={blocked}/>I reviewed these AI-generated estimates, including every cost and probability.</label>}
+        {(proposal||business)&&<label className="business-check"><input type="checkbox" name="quantum-operator-review" checked={reviewed} onChange={e=>setReviewed(e.target.checked)} disabled={blocked}/>{business?"I reviewed the business benchmarks and separately entered future costs, resources and probabilities as assumptions.":"I reviewed these AI-generated estimates, including every cost and probability."}</label>}
         <div className="nexus-actions">
           <button type="button" disabled={blocked||drafts.length>=12} onClick={()=>{const draft=blank(nextId.current++);setReviewed(false);setDrafts(old=>[...old,draft]);}}>Add strategy</button>
-          <button type="submit" disabled={blocked||!!proposal&&!reviewed}>Evaluate strategies</button>
+          <button type="submit" disabled={blocked||!!(proposal||business)&&!reviewed}>Evaluate strategies</button>
         </div>
       </form>
     </section>
@@ -202,6 +242,7 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
           {data.recentRuns.map(r=><option key={r.id} value={r.id}>{r.objective.length>18?r.objective.slice(0,17)+"…":r.objective} · {new Date(r.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"})}</option>)}
         </select></label>
         <p>Objective: {selectedRun.objective} · Saved {new Date(selectedRun.at).toLocaleString()}</p>
+        {selectedRun.businessEvidence&&<p>Source: Reviewed historical business benchmarks · {selectedRun.businessEvidence.scoreMeasure} · {score(selectedRun.businessEvidence.priorScore)} → {score(selectedRun.businessEvidence.currentScore)} · Future scenarios are assumptions.</p>}
         {selectedRun.provenance&&<p>Source: Local AI, operator-reviewed · Model: {selectedRun.provenance.model.requestedModel??"Not reported"} · Measure: {selectedRun.provenance.scoreMeasure} · Unit: {selectedRun.provenance.resourceUnit}{selectedRun.provenance.inputEdited?" · Assumptions edited by operator":""}</p>}
         <article className="quantum-recommendation">
           <h4>Recommended strategy</h4>

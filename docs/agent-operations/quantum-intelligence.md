@@ -71,3 +71,11 @@ API: `{"op":"quantum.goal.task","tenant":"gulf-wing-cohosting","runId":"<saved r
 ## Release gates
 
 Local fixture tests exercise calculations, policy, records, calibration, company isolation, and shared graph rendering geometry. The dedicated controller form is implemented. The isolated CI workflow runs a pinned-framework build, type check and desktop/mobile browser regression tests. Real laptop installation/model-quality verification and actual quantum/distributed computing adapters remain separate future work. No merge to main or production deployment is authorized by this development change.
+
+## Business intelligence evidence integration
+
+Performance Analyst and Campaign Manager expose Quantum historical benchmark pairs for identical company, campaign, channel and account with adjacent, equal-length completed periods. Manager comparisons must fit its exact plan window. The graph links the compiled business capability to both agents; it does not represent new active workers. All figures are Controller-attested, not independently audited. No cross-cohort summation or live account access is performed.
+
+In Mission Control → Sales & Agents → Quantum Intelligence, open Business intelligence benchmarks, choose a cohort and available outcome measure, enter the resource unit (and positive lead target for lead-volume scoring), and load benchmarks. Conversion is a percentage; attributed contribution margin uses reported revenue less reported spend and direct costs, and is clamped to 0–100 for the normalized score (raw margin remains visible). Unknown data stays unknown. Historical benchmarks and prospective scenarios are separate. Enter future scenario probabilities, costs and resources and explicitly review before evaluation. No recommendation authorizes a real action or spending. Calibration is isolated by cohort, measure, benchmark and resource unit. Corrections invalidate preview checkpoints, pending specialist reviews and adaptive planning from corrected evidence. Saved historical runs remain as records.
+
+Tests: `scripts/operations/quantum-business.test.mjs`, `tests/quantum-business.spec.ts` (synthetic evidence only). No paid provider, external message, advertising action, database migration or deployment is required.

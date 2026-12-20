@@ -93,7 +93,9 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       setNotice(
         p.op === "import.apply"
           ? "Import applied. Government facts remain separately attributed."
-          : p.op === "quantum.propose"
+          : p.op === "quantum.business.preview"
+            ? "Business benchmarks loaded for review; nothing evaluated or executed."
+            : p.op === "quantum.propose"
             ? "Local AI draft saved for review. No strategy has been evaluated or executed."
             : p.op === "quantum.goal.task"
               ? "Adaptive planning task saved in Foundation; no strategy executed."
