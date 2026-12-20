@@ -171,7 +171,7 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
             <label>Comparable campaign periods<select value={pair.current.id} onChange={e=>setBusinessPair(e.target.value)} disabled={blocked||!!business||!!proposal}>{pairs.map(p=><option key={p.current.id} value={p.current.id}>{p.campaignId} · {p.channel} · {new Date(p.current.start).toISOString().slice(0,10)} · {p.current.id.slice(0,8)}</option>)}</select></label>
             <label>Business outcome measure<select value={metric} onChange={e=>setMetric(e.target.value)} disabled={blocked||!!business||!!proposal}><option value="conversion">Lead conversion percent</option><option value="margin">Attributed contribution margin percent</option><option value="leads">Lead target attainment</option></select></label>
             {metric==="leads"&&<label>Lead benchmark<input type="number" min="1" step="1" value={benchmark} onChange={e=>setBenchmark(e.target.value)} disabled={blocked||!!business||!!proposal}/></label>}
-            <label>Business resource unit<input value={businessUnit} maxLength={80} onChange={e=>setBusinessUnit(e.target.value)} disabled={blocked||!!business||!!proposal}/></label>
+            <label>Benchmark capacity unit<input value={businessUnit} maxLength={80} onChange={e=>setBusinessUnit(e.target.value)} disabled={blocked||!!business||!!proposal}/></label>
           </div>
           {pair.signals.map(signal=><p key={signal}>{signal}</p>)}
           <p>Available measures: {pair.availableMetrics.join(", ")||"None — incomplete evidence"}.</p>
