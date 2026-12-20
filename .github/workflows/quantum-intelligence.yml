@@ -51,4 +51,9 @@ jobs:
         env:
           GW_QUANTUM_BROWSER_FIXTURE: '1'
           GW_NEXUS_MODEL: fixture-quantum-model
-        run: npx playwright test tests/quantum-intelligence.spec.ts tests/quantum-coordination.spec.ts tests/quantum-goal-task.spec.ts tests/quantum-business.spec.ts tests/quantum-executive.spec.ts tests/quantum-finance.spec.ts tests/ventures.spec.ts tests/quantum-reasoning.spec.ts tests/quantum-ai-ui.spec.ts tests/agent-graph.spec.ts tests/planning-quality.spec.ts --reporter=line
+        # Each project gets its own disposable host, pairing budget and storage.
+        # Do not relax the application pairing throttle to accommodate a long suite.
+        run: |
+          for project in desktop mobile; do
+            npx playwright test tests/quantum-intelligence.spec.ts tests/quantum-coordination.spec.ts tests/quantum-goal-task.spec.ts tests/quantum-business.spec.ts tests/quantum-executive.spec.ts tests/quantum-finance.spec.ts tests/ventures.spec.ts tests/quantum-reasoning.spec.ts tests/quantum-ai-ui.spec.ts tests/agent-graph.spec.ts tests/planning-quality.spec.ts --reporter=line --project="$project" || exit $?
+          done
