@@ -394,6 +394,7 @@ export default function VentureWorkspace({
               </Link>
             </div>
           )}
+          {(current===operatingVentures[0]||current==="Future Ventures")&&<div className="venture-callout"><p>Use a saved open decision record for Quantum executive scenario analysis. The Holding workspace keeps portfolio planning separate from subsidiary operations.</p><div className="nexus-actions"><Link className="primary-button" href="/nexus?section=executive">Compare executive growth options</Link></div></div>}
           <div className="venture-controls">
             <label>
               Search operating records

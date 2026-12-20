@@ -46,10 +46,9 @@ export default function NexusConsole() {
   const disabled =
     sync.mode !== "shared" || sync.role === "display" || sync.needsPair;
   useEffect(() => {
-    if (
-      new URLSearchParams(window.location.search).get("section") === "cohosting"
-    )
-      setTab("Co-hosting");
+    const section=new URLSearchParams(window.location.search).get("section");
+    if(section==="cohosting")setTab("Co-hosting");
+    if(section==="executive")setTab("Sales & Agents");
   }, []);
   useEffect(() => {
     if (disabled) {

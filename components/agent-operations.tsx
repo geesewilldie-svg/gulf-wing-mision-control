@@ -20,6 +20,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
   const epoch = useRef(0),
     current = useRef(company);
   current.current = company;
+  useEffect(()=>{if(new URLSearchParams(window.location.search).get("section")==="executive")setSection("Quantum Intelligence");},[]);
   useEffect(() => {
     const n = ++epoch.current;
     setData(null);
@@ -93,7 +94,9 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       setNotice(
         p.op === "import.apply"
           ? "Import applied. Government facts remain separately attributed."
-          : p.op === "quantum.business.preview"
+          : p.op === "quantum.executive.preview"
+            ? "Executive assumptions prepared for review; nothing saved or executed."
+            : p.op === "quantum.business.preview"
             ? "Business benchmarks loaded for review; nothing evaluated or executed."
             : p.op === "quantum.propose"
             ? "Local AI draft saved for review. No strategy has been evaluated or executed."
@@ -111,6 +114,13 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
     }
   }
   const locked = disabled || busy;
+  const hasHolding=!!data?.tenants?.some((t:any)=>t.id==="gulf-wing-holdings");
+  async function openHolding(){
+    if(locked)return;
+    if(hasHolding){setCompany("gulf-wing-holdings");return;}
+    const saved=await command({op:"tenant.create",id:"gulf-wing-holdings",name:"Gulf Wing Holding Company"});
+    if(saved)setCompany("gulf-wing-holdings");
+  }
   const run = (a: any, payload: Record<string, any> = {}) =>
     command({
       op: "job.create",
@@ -201,7 +211,7 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       </section>
       {data && (
         <>
-          {section === "Quantum Intelligence" && data.quantumIntelligence && <QuantumIntelligence key={company} data={data.quantumIntelligence} locked={locked} command={command} />}
+          {section === "Quantum Intelligence" && data.quantumIntelligence && <QuantumIntelligence key={company} data={data.quantumIntelligence} locked={locked} command={command} openHolding={()=>void openHolding()} hasHolding={hasHolding} />}
           {section === "Dashboard" && <AcquisitionConnections key={company} tenant={company} />}
           {section === "Client success" && data.clientSuccess && <ClientSuccess key={company} data={data.clientSuccess} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="client-success"))} agent={data.agents.find((a:any)=>a.id==="client-success")} />}
           {section === "Campaign compliance" && data.campaignCompliance && <CampaignCompliance key={company} data={data.campaignCompliance} leads={data.leads} locked={locked} command={command} run={()=>void run(data.agents.find((a:any)=>a.id==="campaign-compliance"))} agent={data.agents.find((a:any)=>a.id==="campaign-compliance")} />}
