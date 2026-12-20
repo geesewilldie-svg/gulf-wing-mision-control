@@ -255,9 +255,10 @@ export default function NexusFoundation({ disabled }: { disabled: boolean }) {
               <article
                 className="foundation-task"
                 key={t.id}
-                aria-label={"Task: " + t.request}
+                aria-label={"Task: " + (t.mode==="quantum"?t.request.split(" | Evaluation:")[0]:t.request)}
               >
-                <h4>{t.request}</h4>
+                <h4>{t.mode==="quantum"?t.request.split(" | Evaluation:")[0]:t.request}</h4>
+                {t.mode==="quantum"&&<p>Evidence-linked Quantum planning · local calculations only. If evidence or policy changes, create a fresh task from Quantum Intelligence.</p>}
                 <p>
                   {t.scope} · <strong>{t.state}</strong> · revision {t.revision}
                 </p>
@@ -360,7 +361,7 @@ export default function NexusFoundation({ disabled }: { disabled: boolean }) {
                     </button>
                   )}
                 </div>
-                {!["completed", "cancelled"].includes(t.state) && (
+                {t.mode!=="quantum"&&!["completed", "cancelled"].includes(t.state) && (
                   <details>
                     <summary>Correct objective</summary>
                     <form

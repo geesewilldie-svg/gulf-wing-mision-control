@@ -69,3 +69,7 @@ Tests exercise database persistence, stale revision rejection, interrupted work 
 ### Validation record — November 7, 2026
 
 Default Turbopack production build and TypeScript passed. Complete desktop/mobile suite: 218 passed, 8 platform-specific skips. Local connection/launcher tests and synthetic AI setup/model/voice protocol checks passed. The expanded suite initially hit the real pairing rate limit; feature fixtures now use signed disposable test sessions while dedicated sync tests retain real pairing coverage. Production rate limits were not weakened. Native Windows acceptance and live model/provider authentication remain unverified here.
+
+## Quantum adaptive goal tasks
+
+The Quantum Intelligence panel can explicitly create a private `quantum` planning task from a completed specialist review and current evidence checkpoint. The ordinary Foundation queue, cancellation, owner revision and artifact read-back rules apply. The coordinator calculates the report locally without model inference or external execution. Generic task creation/steering cannot manufacture a binding. Evidence or policy changes invalidate a stale queued task; the Controller saves a fresh checkpoint. See [the Quantum integration notes](../agent-operations/quantum-intelligence.md). No Foundation schema migration is required.

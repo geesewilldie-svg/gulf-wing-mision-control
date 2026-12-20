@@ -322,7 +322,7 @@ export function taskForMemoryNote(id: string, workspace: unknown) {
     return row ? task(row) : null;
   });
 }
-export function createTask(input: any) {
+export function createTask(input: any, quantumOwnerRevision?: number) {
   const request = text(input.request, 2000),
     workspace = scope(input.scope);
   if (
@@ -333,10 +333,13 @@ export function createTask(input: any) {
       ))
   )
     throw new SyncError(400, "Invalid task request identifier.");
-  if (!["plan", "development"].includes(input.mode))
-    throw new SyncError(400, "Choose planning or a development handoff.");
+  const internalQuantum=input.mode==="quantum"&&Number.isSafeInteger(quantumOwnerRevision);
+  if (!["plan", "development"].includes(input.mode)&&!internalQuantum)
+    throw new SyncError(400, "Choose planning or a development handoff. Quantum tasks require a reviewed evaluation.");
   return withStore((db) =>
     transaction(db, () => {
+      if(internalQuantum){const p=policy(db);if(!p.planningEnabled||p.revision!==quantumOwnerRevision)
+        throw new SyncError(409,"Owner planning policy changed. Refresh the Quantum decision before creating a task.");}
       if (input.requestId) {
         const existing = db
           .prepare("SELECT * FROM tasks WHERE id=?")
@@ -373,6 +376,7 @@ export function createTask(input: any) {
         "task.accepted",
         input.mode === "plan"
           ? "Planning only; no external execution authorized."
+          : internalQuantum ? "Evidence-linked Quantum planning only; no external execution authorized."
           : "Development handoff requested; no live worker authorized.",
       );
       return id;
@@ -454,6 +458,7 @@ export function changeTask(input: any) {
           reason = "Cancelled by owner; existing artifacts are preserved";
           break;
         case "steer":
+          if(t.mode==="quantum")throw new SyncError(409,"Create a fresh adaptive task from Quantum Intelligence to change evidence or assumptions.");
           if (["completed", "cancelled"].includes(t.state))
             throw new SyncError(
               409,

@@ -22,7 +22,7 @@ export type NexusTask = {
   revision: number;
   request: string;
   scope: Scope;
-  mode: "plan" | "development";
+  mode: "plan" | "development" | "quantum";
   state: TaskState;
   reason: string;
   output: string;
@@ -203,6 +203,17 @@ export function scope(v: unknown): Scope {
 }
 
 export const foundationCapabilities = [
+  {
+    id: "nexus.quantum.adaptive-goal", version: 1, mode: "quantum", health: "installed",
+    prerequisites: ["controller session", "completed Quantum specialist review", "current owner and company planning permissions", "explicit workspace and evidence checkpoint"],
+    inputSchema: {type:"object",required:["tenant","runId","scope","checkpoint"]},
+    outputSchema: {type:"string",maxLength:40000},
+    effects:["private evidence-linked advisory planning artifact"],
+    cost:"deterministic local processing; no model or paid provider call",
+    cancellation:"task, owner policy, company revision, stop sequence and evidence checkpoint fencing",
+    verification:"read-back and exact reviewed evaluation/evidence binding",
+    limitations:["No execution or independently verified forecast","New evidence requires a fresh checkpoint task"]
+  },
   {
     id: "nexus.plan.local",
     version: 1,

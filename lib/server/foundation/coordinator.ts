@@ -17,6 +17,7 @@ import {
   recoverTasks,
   hasWorkerConsent,
 } from "./store";
+import { executeQuantumGoalTask, quantumGoalFailure } from "../quantum-goal-task";
 import { validateTaskCandidate } from "./candidate-review";
 import { runCodexWorker } from "./codex-worker";
 import { askProvider } from "../agent-router";
@@ -115,6 +116,10 @@ export async function coordinatorTick(
   try {
     task = claimNext();
     if (!task) return;
+    if(task.mode==="quantum"){
+      try{executeQuantumGoalTask(task);}catch(error){failTask(task,quantumGoalFailure(error));}
+      return;
+    }
     if (task.mode === "development" && !hasWorkerConsent(task)) {
       const handoff = {
         schemaVersion: 1,

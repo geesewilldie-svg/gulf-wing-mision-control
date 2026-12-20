@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 test("Quantum council creates real approved peer jobs, processes locally, and shows disagreements",async({page,playwright,baseURL},info)=>{
+  test.setTimeout(60000);
   const tenant="quantum-council-"+info.project.name;
   const code=process.env.GW_SYNC_TEST_CODE;
   expect((await page.request.post("/api/sync/session",{data:{code,role:"controller"}})).ok()).toBe(true);
@@ -76,4 +77,44 @@ test("Quantum council creates real approved peer jobs, processes locally, and sh
   expect(bad).toEqual([]);
   await council.getByRole("heading",{name:"Combined advisory assessment"}).evaluate(el=>el.scrollIntoView({block:"start"}));
   console.log("QUANTUM_COUNCIL_RESULT_"+info.project.name+":"+ (await page.screenshot({type:"jpeg",quality:30})).toString("base64"));
+  const goal=page.getByRole("region",{name:"Adaptive goal planning"});
+  await expect(goal.getByText("Review the original approach",{exact:true})).toBeVisible();
+  await expect(goal.getByRole("button",{name:"Save adaptive goal task"})).toBeDisabled();
+  const initial=final.quantumIntelligence.adaptiveGoals[0];
+  const display2=await playwright.request.newContext({baseURL});
+  await display2.post("/api/sync/session",{data:{code,role:"display"}});
+  const taskBody={op:"quantum.goal.task",tenant,runId:run.id,checkpoint:initial.checkpoint,scope:"Co-hosting"};
+  expect((await display2.post("/api/sync/operations",{data:taskBody})).status()).toBe(403);
+  await display2.dispose();
+  expect((await page.request.post("/api/sync/operations",{headers:{Origin:"https://foreign.example"},data:taskBody})).status()).toBe(403);
+  await command("quantum.feedback",{runId:run.id,strategy:"steady",actualScore:55,evidenceRef:"fixture-adaptive-"+info.project.name,operatorVerified:true});
+  await goal.getByRole("button",{name:"Refresh evidence"}).click();
+  await expect(goal.getByText("Validate an alternative before changing course")).toBeVisible();
+  await expect(goal.getByText("lean",{exact:true})).toHaveCount(2);
+  await expect(goal.getByText("steady: calibrated target chance 100.0% → 90.9%, 1 attested outcomes (1 missed target).")).toBeVisible();
+  expect((await page.request.post("/api/sync/operations",{data:taskBody})).status()).toBe(409);
+  await goal.getByRole("combobox",{name:"Goal task workspace"}).selectOption("Co-hosting");
+  const geometry=await goal.evaluate(el=>{
+    const b=el.getBoundingClientRect();
+    return [...el.querySelectorAll("select,button")].map(x=>({left:x.getBoundingClientRect().left,right:x.getBoundingClientRect().right,height:x.getBoundingClientRect().height}))
+      .filter(r=>r.left<b.left-1||r.right>b.right+1||r.right>window.innerWidth+1||r.height<43);
+  });
+  expect(geometry).toEqual([]);
+  await goal.getByRole("heading",{name:"Adaptive goal planning"}).evaluate(el=>el.scrollIntoView({block:"start"}));
+  console.log("QUANTUM_GOAL_"+info.project.name+":"+ (await page.screenshot({type:"jpeg",quality:30})).toString("base64"));
+  await goal.getByRole("button",{name:"Save adaptive goal task"}).click();
+  await expect(goal.getByRole("status")).toContainText("Checkpoint task saved in Foundation");
+  await goal.getByRole("button",{name:"Save adaptive goal task"}).click();
+  await expect(goal.getByRole("status")).toContainText("Checkpoint task saved in Foundation");
+  await page.getByRole("button",{name:"Foundation",exact:true}).click();
+  const task=page.getByRole("article",{name:"Task: Quantum goal: council-fixture-"+info.project.name+" | Company: "+tenant,exact:true});
+  await expect(task).toBeVisible();
+  await expect(task.getByText("accepted",{exact:true})).toBeVisible();
+  await task.getByRole("button",{name:"Queue work"}).click();
+  await expect(task.getByText("completed",{exact:true})).toBeVisible({timeout:16000});
+  await task.getByText("Saved artifact",{exact:true}).click();
+  await expect(task.locator("pre")).toContainText("Recommended next validation focus: lean (validate-alternative)");
+  await expect(task.locator("pre")).not.toContainText("fixture-adaptive-"+info.project.name);
+  await task.getByRole("heading").first().evaluate(el=>el.scrollIntoView({block:"start"}));
+  console.log("QUANTUM_GOAL_TASK_"+info.project.name+":"+ (await page.screenshot({type:"jpeg",quality:30})).toString("base64"));
 });

@@ -7,6 +7,7 @@ import {
   SyncError,
 } from "@/lib/server/sync-store";
 import { withOperations } from "@/lib/server/agent-operations";
+import { createQuantumGoalTask } from "@/lib/server/quantum-goal-task";
 import { proposeQuantumStrategies } from "@/lib/server/quantum-reasoning";
 import {
   saveSecret,
@@ -41,6 +42,8 @@ export async function POST(request: Request) {
     if (!p || typeof p !== "object")
       throw new SyncError(400, "Choose an operations command.");
     const tenant = id(p.tenant);
+    if (p.op === "quantum.goal.task")
+      return response(createQuantumGoalTask(tenant,p));
     if (p.op === "quantum.propose")
       return response({proposal:await proposeQuantumStrategies(tenant,p,request.signal)});
     if (p.op === "legacy.preview") {

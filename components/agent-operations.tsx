@@ -95,7 +95,9 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
           ? "Import applied. Government facts remain separately attributed."
           : p.op === "quantum.propose"
             ? "Local AI draft saved for review. No strategy has been evaluated or executed."
-            : "Saved. No external delivery is implied.",
+            : p.op === "quantum.goal.task"
+              ? "Adaptive planning task saved in Foundation; no strategy executed."
+              : "Saved. No external delivery is implied.",
       );
       return v;
     } catch (e) {

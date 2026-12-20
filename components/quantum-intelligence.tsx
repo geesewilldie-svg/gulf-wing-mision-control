@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import { scopes } from "@/lib/foundation/contracts";
 
 type Draft = { id: number; key: string; costUsd: string; resources: string; scenarios: string };
 type Candidate = {
@@ -30,7 +31,11 @@ type ReviewResult = {preferred:string|null;note:string;
   headroom?:{strategy:string;remaining:number}[]};
 type CouncilReview = {runId:string;status:string;reviews:{role:string;name:string;state:string;approvalId?:string;approvalExpires?:number;result?:ReviewResult}[];
   report:null|{agreement:string;baselineRecommendation:string|null;cautions:string[]}};
-type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[]; reviews?:CouncilReview[] };
+type AdaptiveGoal={runId:string;objective:string;available:boolean;checkpoint:string;baseline:string|null;confidenceLeader:string|null;
+  focus:string|null;disposition:string;newOutcomes:number;additionalSpendUsd:number;obstacles:string[];
+  alternatives:{strategy:string;priorChance:number;currentChance:number;observedTrials:number;newTrials:number;misses:number;utility:number;downside:number;resources:number}[];
+  blocked:{strategy:string;reason:string}[]};
+type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[]; reviews?:CouncilReview[]; adaptiveGoals?:AdaptiveGoal[] };
 type Props = { data: QuantumView; locked: boolean; command: (p: Record<string, unknown>) => Promise<any> };
 const blank = (id: number): Draft => ({ id, key: "", costUsd: "0", resources: "", scenarios: "" });
 const percent = (p: number) => (p * 100).toFixed(1) + "%";
@@ -224,6 +229,7 @@ export default function QuantumIntelligence({data,locked,command}: Props) {
         </article>)}
         <p>Probabilities are supplied assumptions, not independently validated predictions. Calibration uses attested actual outcomes for matching objective, strategy and target.</p>
         <QuantumCouncil key={'council-'+selectedRun.id} run={selectedRun} review={data.reviews?.find(r=>r.runId===selectedRun.id)} locked={blocked} command={command}/>
+        {data.adaptiveGoals?.filter(v=>v.runId===selectedRun.id).map(v=><AdaptiveGoalPanel key={v.checkpoint} view={v} locked={blocked||!v.available} command={command}/>)}
         <OutcomeForm key={selectedRun.id} run={selectedRun} feedback={(data.recentFeedback??[]).filter(f=>f.runId===selectedRun.id)} locked={blocked} command={command}/>
       </>}
     </section>
@@ -301,5 +307,36 @@ function QuantumCouncil({run,review,locked,command}:{run:Run;review?:CouncilRevi
       </article>)}
       <div className="nexus-actions"><button type="button" disabled={locked} onClick={()=>void command({op:"status.refresh"})}>Refresh specialist review</button></div>
     </>}
+  </section>;
+}
+
+function AdaptiveGoalPanel({view,locked,command}:{view:AdaptiveGoal;locked:boolean;command:Props["command"]}){
+  const [workspace,setWorkspace]=useState("");
+  const [saved,setSaved]=useState(false);
+  const label=view.disposition==="validate-alternative"?"Validate an alternative before changing course":view.disposition==="recheck-baseline"?"Recheck the baseline against observed misses":view.disposition==="no-eligible-strategy"?"Prepare a feasible zero-cost evaluation":"Review the original approach";
+  return <section className="quantum-result" aria-label="Adaptive goal planning">
+    <h4>Adaptive goal planning</h4>
+    <p>This checkpoint uses the original evaluation, completed specialist review and current matching outcome evidence. The original risk-adjusted decision is preserved.</p>
+    <dl className="ops-metrics">
+      <div><dt>Baseline recommendation</dt><dd>{view.baseline??"None"}</dd></div>
+      <div><dt>Current confidence leader</dt><dd>{view.confidenceLeader??"None"}</dd></div>
+      <div><dt>Next validation focus</dt><dd>{view.focus??"None"}</dd></div>
+      <div><dt>New attested outcomes</dt><dd>{view.newOutcomes}</dd></div>
+    </dl>
+    <p><strong>{label}</strong></p>
+    {view.alternatives.map(c=><p key={c.strategy}>{c.strategy}: calibrated target chance {percent(c.priorChance)} → {percent(c.currentChance)}, {c.observedTrials} attested outcomes ({c.misses} missed target).</p>)}
+    {view.obstacles.map(o=><p key={o}>{o}</p>)}
+    {view.blocked.map(c=><p key={c.strategy}>{c.strategy}: {c.reason==="additional-spend-blocked"?"Additional spending blocked":"Resource limit exceeded"}</p>)}
+    {!view.available&&<p role="status">Adaptive tasks are blocked by the current company or coordinator policy.</p>}
+    <p>Choose the Foundation workspace that should hold this private advisory plan. Scopes are not separate company logins. The task must be queued in Foundation; it does not invoke a model, spend money or execute a strategy.</p>
+    <label>Goal task workspace<select aria-label="Goal task workspace" value={workspace} disabled={locked} onChange={e=>{setWorkspace(e.target.value);setSaved(false);}}>
+      <option value="">Choose workspace</option>
+      {scopes.map(s=><option key={s} value={s}>{s}</option>)}
+    </select></label>
+    <div className="nexus-actions">
+      <button type="button" disabled={locked||!workspace} onClick={async()=>{const r=await command({op:"quantum.goal.task",runId:view.runId,checkpoint:view.checkpoint,scope:workspace});setSaved(!!r?.goalTaskId);}}>Save adaptive goal task</button>
+      <button type="button" disabled={locked} onClick={()=>void command({op:"status.refresh"})}>Refresh evidence</button>
+    </div>
+    {saved&&<p role="status">Checkpoint task saved in Foundation. Open Foundation → Durable work to review and queue it. Repeated saves of the same context and workspace reuse the task.</p>}
   </section>;
 }

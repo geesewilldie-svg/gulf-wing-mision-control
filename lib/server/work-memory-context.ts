@@ -24,7 +24,7 @@ export function workMemoryContext(workspace: string, query: string) {
   return withStore((db) => {
     const rows = db
       .prepare(
-        "SELECT id,revision,request,state,reason,output,updated_at AS updatedAt FROM tasks WHERE scope=? AND state IN ('completed','paused','waiting','failed','cancelled') AND length(trim(output))>0 ORDER BY updated_at DESC,id LIMIT 100",
+        "SELECT id,revision,request,state,reason,output,updated_at AS updatedAt FROM tasks WHERE scope=? AND mode<>'quantum' AND state IN ('completed','paused','waiting','failed','cancelled') AND length(trim(output))>0 ORDER BY updated_at DESC,id LIMIT 100",
       )
       .all(selected) as {
       id: string;

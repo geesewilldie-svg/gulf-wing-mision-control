@@ -73,6 +73,6 @@ test("Quantum controller: evaluate, review constraints, record feedback, calibra
   });
   expect(geometry).toEqual([]);
   const graph=await (await page.request.get("/api/sync/agent-graph")).json();
-  expect(graph.nodes.filter((n:any)=>n.id.startsWith("capability:quantum"))).toHaveLength(6);
+  expect(graph.nodes.filter((n:any)=>n.id.startsWith("capability:quantum"))).toHaveLength(7);
   expect(JSON.stringify(graph)).not.toContain("quantum-fixture-"+info.project.name);
 });
