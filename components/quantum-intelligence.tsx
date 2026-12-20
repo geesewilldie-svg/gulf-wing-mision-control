@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from "react";
+import QuantumFinance,{type FinanceView,type FinanceEvidence,financePeriod} from "./quantum-finance";
 import QuantumExecutive,{type ExecutiveView,type ExecutiveEvidence} from "./quantum-executive";
 import { scopes } from "@/lib/foundation/contracts";
 
@@ -19,7 +20,7 @@ type BusinessContext={currentObservationId:string;metric:string;benchmark:number
 type Run = {
   id: string; at: string; objective: string; target: number; resourceLimit: number; riskAversion: number;
   recommendation: string | null; candidates: Candidate[]; ranking: string[];
-  source?:string; executiveEvidence?:ExecutiveEvidence; businessEvidence?:BusinessContext; provenance?:{proposalId:string; model:ModelIdentity;scoreMeasure:string;resourceUnit:string;inputEdited:boolean};
+  source?:string; financeEvidence?:FinanceEvidence; executiveEvidence?:ExecutiveEvidence; businessEvidence?:BusinessContext; provenance?:{proposalId:string; model:ModelIdentity;scoreMeasure:string;resourceUnit:string;inputEdited:boolean};
   pathways: { expectedOutcome: string[]; downsideProtection: string[]; targetConfidence: string[]; resourceEfficiency: string[] };
 };
 type Feedback = { id: string; runId: string; strategy: string; actualScore: number; success: boolean };
@@ -38,7 +39,7 @@ type AdaptiveGoal={runId:string;objective:string;available:boolean;checkpoint:st
   focus:string|null;disposition:string;newOutcomes:number;additionalSpendUsd:number;obstacles:string[];
   alternatives:{strategy:string;priorChance:number;currentChance:number;observedTrials:number;newTrials:number;misses:number;utility:number;downside:number;resources:number}[];
   blocked:{strategy:string;reason:string}[]};
-type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[]; reviews?:CouncilReview[]; adaptiveGoals?:AdaptiveGoal[]; executive?:ExecutiveView; businessComparisons?:{pairCount:number;comparisons:BusinessPair[];limited:boolean;basis:string} };
+type QuantumView = { status: string; budgetUsd: number; runCount: number; feedbackCount: number; recentRuns: Run[]; recentFeedback?: Feedback[]; recentProposals?:Proposal[]; reviews?:CouncilReview[]; adaptiveGoals?:AdaptiveGoal[]; finance?:FinanceView; executive?:ExecutiveView; businessComparisons?:{pairCount:number;comparisons:BusinessPair[];limited:boolean;basis:string} };
 type Props = { data: QuantumView; locked: boolean; command: (p: Record<string, unknown>) => Promise<any>; openHolding:()=>void; hasHolding:boolean };
 const blank = (id: number): Draft => ({ id, key: "", costUsd: "0", resources: "", scenarios: "" });
 const percent = (p: number) => (p * 100).toFixed(1) + "%";
@@ -187,6 +188,7 @@ export default function QuantumIntelligence({data,locked,command,openHolding,has
         <p>Enter prospective strategies and probabilities yourself. Historical changes do not predict future results.</p>
         <button type="button" onClick={discard}>Discard business benchmarks</button>
       </article>}
+      {data.finance&&<QuantumFinance data={data.finance} locked={blocked} command={command} onSaved={setSelected}/>}
       {data.executive&&<QuantumExecutive data={data.executive} locked={blocked} command={command} onSaved={setSelected} openHolding={openHolding} hasHolding={hasHolding}/>}
       <form onSubmit={evaluate} onChange={e=>{if(error)setError("");const target:EventTarget=e.target;if(!(target instanceof HTMLInputElement&&target.name==="quantum-operator-review"))setReviewed(false);}}>
         <h4>Decision setup</h4>
@@ -245,6 +247,7 @@ export default function QuantumIntelligence({data,locked,command,openHolding,has
         </select></label>
         <p>Objective: {selectedRun.objective} · Saved {new Date(selectedRun.at).toLocaleString()}</p>
         {selectedRun.executiveEvidence&&<article className="quantum-recommendation"><h4>Reviewed executive decision</h4><p>{selectedRun.executiveEvidence.source.title} · {selectedRun.executiveEvidence.source.venture} · revision {selectedRun.executiveEvidence.source.revision} · {selectedRun.executiveEvidence.horizonMonths} months.</p><p>{selectedRun.executiveEvidence.scoreMeasure} · {selectedRun.executiveEvidence.resourceUnit}. Estimated contribution only; no actual accounting or launch approval.</p></article>}
+        {selectedRun.financeEvidence&&<article className="quantum-recommendation"><h4>Reviewed financial allocation</h4><p>Historical reporting period {financePeriod(selectedRun.financeEvidence.source.start)} to {financePeriod(selectedRun.financeEvidence.source.end)} (exclusive), revision {selectedRun.financeEvidence.source.revision} · {selectedRun.financeEvidence.horizonMonths} months.</p><p>{selectedRun.financeEvidence.scoreMeasure} · {selectedRun.financeEvidence.resourceUnit}. Estimated operating improvements only; no funding or transfers authorized.</p></article>}
         {selectedRun.businessEvidence&&<p>Source: Reviewed historical business benchmarks · {selectedRun.businessEvidence.scoreMeasure} · {score(selectedRun.businessEvidence.priorScore)} → {score(selectedRun.businessEvidence.currentScore)} · Future scenarios are assumptions.</p>}
         {selectedRun.provenance&&<p>Source: Local AI, operator-reviewed · Model: {selectedRun.provenance.model.requestedModel??"Not reported"} · Measure: {selectedRun.provenance.scoreMeasure} · Unit: {selectedRun.provenance.resourceUnit}{selectedRun.provenance.inputEdited?" · Assumptions edited by operator":""}</p>}
         <article className="quantum-recommendation">

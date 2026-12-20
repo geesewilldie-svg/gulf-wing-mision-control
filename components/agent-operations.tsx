@@ -94,7 +94,11 @@ export default function AgentOperations({ disabled }: { disabled: boolean }) {
       setNotice(
         p.op === "import.apply"
           ? "Import applied. Government facts remain separately attributed."
-          : p.op === "quantum.executive.preview"
+          : p.op === "quantum.finance.preview"
+            ? "Financial assumptions prepared for review; no evaluation saved or spending authorized."
+            : p.op === "finance.period.record"
+            ? "Controller-attested financial report saved. No accounting or payment posted."
+            : p.op === "quantum.executive.preview"
             ? "Executive assumptions prepared for review; nothing saved or executed."
             : p.op === "quantum.business.preview"
             ? "Business benchmarks loaded for review; nothing evaluated or executed."

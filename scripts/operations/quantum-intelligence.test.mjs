@@ -101,7 +101,7 @@ test("Core, Galaxy, Graph use the compiled capability, without leaking inputs or
   cmd(s,"quantum.evaluate",{input:input()});
   const graph=normalizeGraph(portfolioAgentGraph(s));
   const nodes=graph.nodes.filter(n=>n.id.startsWith("capability:quantum"));
-  assert.equal(nodes.length,9);
+  assert.equal(nodes.length,10);
   assert.ok(nodes.every(n=>n.status==="available"));
   assert.ok(graph.edges.some(e=>e.source==="core"&&e.target==="capability:quantum"&&e.type==="available"));
   for(const mode of ["Core","Galaxy","Graph"])for(const [w,h] of [[1920,1080],[390,270]]) {
